@@ -212,6 +212,7 @@ function prepare_(master, list, today, c) {
   }
   return {
     rows,
+    subjectOrder: [...bands.values()].sort((a,b)=>a.i-b.i).map(b=>b.name),
     issues,
     confirmed,
     hasRoster: !!eligible.size,

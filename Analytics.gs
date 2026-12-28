@@ -1,7 +1,12 @@
 function analytics_(data) {
   const { targets: T, risk: R, ranking: Q } = data;
   const cmp = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true });
-  const unique = (rows, k) => [...new Set(rows.map((x) => x[k]).filter(Boolean))].sort(cmp);
+  const positions = new Map((data.subjectOrder || []).map((name,i)=>[name,i]));
+  const byField = (k,a,b) => k === 'subject'
+    ? (positions.get(a) ?? positions.size) - (positions.get(b) ?? positions.size) || cmp(a,b)
+    : cmp(a,b);
+  const byExam = (a,b) => cmp(a.round,b.round) || byField('subject',a.subject,b.subject);
+  const unique = (rows, k) => [...new Set(rows.map((x) => x[k]).filter(Boolean))].sort((a,b)=>byField(k,a,b));
   const pct = (a, b) => (b ? (100 * a) / b : null);
   const diff = (a, b) => (a == null || b == null ? null : a - b);
   const lower = (k) => ['absence', 'bloom', 'low', 'pendingRate'].includes(k);
@@ -195,5 +200,5 @@ function analytics_(data) {
     ok.forEach((o, i) => (o.rank = i && o[k] === ok[i - 1][k] ? ok[i - 1].rank : i + 1));
     return ok;
   }
-  return { unique, cmp, stats, group, compare, alertFor, rank, gap, lower, diff };
+  return { unique, cmp, byField, byExam, stats, group, compare, alertFor, rank, gap, lower, diff };
 }

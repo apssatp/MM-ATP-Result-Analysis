@@ -30,5 +30,5 @@ const notSubmitted = selected.filter(x=>x.status==='Not Submitted')
   .map(({school,mandal,management,subject,round})=>({school,mandal,management,subject,round}))
   .sort((a,b)=>a.mandal.localeCompare(b.mandal)||a.school.localeCompare(b.school));
 if (notSubmitted.some(x=>!x.school||/\d{11}/.test(JSON.stringify(x)))) throw Error('Check the public school labels');
-fs.writeFileSync('district.json',JSON.stringify({date,totals,notSubmitted},null,2)+'\n');
+fs.writeFileSync('district.json',JSON.stringify({date,subjectOrder:data.subjectOrder,totals,notSubmitted},null,2)+'\n');
 console.log(totals.length,'approved district summaries. Minimum schools per summary:',Math.min(...totals.map(x=>x.schools)));

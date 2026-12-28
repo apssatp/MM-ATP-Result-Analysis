@@ -203,7 +203,7 @@ function filtered(t) {
         ? 1
         : y[k] == null
           ? -1
-          : t.dir * (typeof x[k] === 'number' ? x[k] - y[k] : A.cmp(x[k], y[k])),
+          : t.dir * (typeof x[k] === 'number' ? x[k] - y[k] : A.byField(k,x[k],y[k])),
     );
   return a;
 }
@@ -317,7 +317,7 @@ function selectCount(rows, k) {
   );
 }
 function detailRows(rows) {
-  return rows.map((x) => ({
+  return rows.slice().sort(A.byExam).map((x) => ({
     ...x,
     ...(x.valid ? A.stats([x]) : Object.fromEntries(fields(academic).map((k) => [k, null]))),
     quality: x.valid ? 'Included' : x.status === 'Submitted' ? 'Excluded' : 'N/A',

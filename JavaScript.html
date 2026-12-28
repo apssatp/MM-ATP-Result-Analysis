@@ -228,6 +228,7 @@ function choose(k, i) {
     F.round = [];
     if (k === 'school' && F.school.length === 1) F.code = [];
   }
+  F.subject.sort((a,b)=>A.byField('subject',a,b));
   cleanFilters();
   render(k);
   const input = by('f' + k)?.querySelector('input[type=search]');
@@ -306,7 +307,14 @@ function groups(keys, source = rows, previous = prior, rankBy = 'shine') {
     Object.assign(item, A.alertFor(item));
     out.push(item);
   }
-  out.sort((a, b) => A.cmp(a._name, b._name));
+  out.sort((a,b)=>{
+    if (!dims.includes('subject')) return A.cmp(a._name,b._name);
+    for (const k of dims) {
+      const order=A.byField(k,a[k],b[k]);
+      if(order)return order;
+    }
+    return 0;
+  });
   out.forEach((x, i) => (x.serial = i + 1));
   A.rank(out, rankBy);
   if (standard) cache.set(token, out);
@@ -757,7 +765,7 @@ let treeNodes = [];
 function tree(a, depth) {
   const path = fields('district division mandal code subject round');
   const dim = path[depth];
-  const part = [...A.group(a, [dim]).values()].sort((x, y) => A.cmp(x[0][dim], y[0][dim]));
+  const part = [...A.group(a, [dim]).values()].sort((x, y) => A.byField(dim,x[0][dim],y[0][dim]));
   const html = part
     .map((group) => {
       const x = group[0],
@@ -840,7 +848,7 @@ function profile() {
   );
 }
 function nonSubmissionReport(){
-  const pending=rows.filter(x=>x.expected && x.status==='Not Submitted');
+  const pending=rows.filter(x=>x.expected && x.status==='Not Submitted').sort(A.byExam);
   const missing=rows.filter(x=>x.expected && x.status==='Missing');
   const schools=[...A.group(pending,['code']).values()].map(a=>({
     ...a[0],_rows:a,explicit:a.length,

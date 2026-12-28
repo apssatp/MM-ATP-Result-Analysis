@@ -8,7 +8,7 @@ function initWorkbook(){
     e.target.value='';
     if(file&&!busy)load(file);
   };
-  D={...CONFIG,publicOnly:true,confirmed:false};
+  D={...CONFIG,subjectOrder:districtSnapshot.subjectOrder,publicOnly:true,confirmed:false};
   A=analytics_(D);
   rounds=A.unique(districtSnapshot.totals,'round');
   publicRound=rounds.at(-1);
@@ -47,7 +47,7 @@ function publicPending(selectScope){
   }));
   by('notice').textContent=num(schools.length)+' schools · '+num(list.length)+' assessments explicitly marked Not Submitted';
   return table('Not Submitted schools',schools,'school mandal management subject round')+
-    table('Not Submitted assessments',list,'school mandal management subject round');
+    table('Not Submitted assessments',list.slice().sort(A.byExam),'school mandal management subject round');
 }
 
 function changePublic(key,value){
@@ -79,9 +79,9 @@ function districtDashboard(){
   by('context').textContent=(publicRound||'All rounds')+' · '+(publicSubject||'All subjects');
   by('stamp').textContent='Ananthapuramu District · Snapshot from '+new Date(districtSnapshot.date).toLocaleDateString('en-IN',{dateStyle:'long',timeZone:'Asia/Kolkata'});
   const matchSubject=x=>!publicSubject||x.subject===publicSubject;
-  const bySubject=data.filter(x=>x.round===publicRound&&x.subject&&matchSubject(x)).map(x=>({...x,_name:x.subject}));
+  const bySubject=data.filter(x=>x.round===publicRound&&x.subject&&matchSubject(x)).sort(A.byExam).map(x=>({...x,_name:x.subject}));
   const byRound=data.filter(x=>x.round&&x.subject===publicSubject).sort((a,b)=>A.cmp(a.round,b.round)).map(x=>({...x,_name:x.round}));
-  rows=data.filter(x=>x.round&&x.subject&&(!publicRound||x.round===publicRound)&&matchSubject(x));
+  rows=data.filter(x=>x.round&&x.subject&&(!publicRound||x.round===publicRound)&&matchSubject(x)).sort(A.byExam);
   o=data.find(x=>x.round===publicRound&&x.subject===publicSubject);
   comp={change:{}};
   const hero=cards('schools enrolled submission attendance').replace('class="cards"','class="cards hero"');
