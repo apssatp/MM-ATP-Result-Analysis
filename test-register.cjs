@@ -19,7 +19,8 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await page.evaluate(()=>{resetPending();go(18)});
  assert.equal(await page.evaluate(()=>tables[0].list.length),415);
  await page.evaluate(()=>go(13));
- assert.equal(await page.evaluate(()=>tables[1].list.length),677);
+ assert.equal(await page.evaluate(()=>tables[0].list.reduce((n,x)=>n+x.pending,0)),677);
+ assert.deepEqual(await page.evaluate(()=>tables.map(x=>x.title)),['Not Submitted schools','Submission by examination']);
  await page.evaluate(()=>go(19));
  assert.equal(await page.evaluate(()=>tables[0].list.reduce((n,x)=>n+x.undatedCount,0)),413);
  await page.evaluate(()=>go(21));

@@ -946,7 +946,7 @@ function publicRegister(){
         if(pending)row.pending++;
         row.submission=100*row.sent/row.expected;
       }
-      if(moduleId===13?pending:![18,20].includes(moduleId))
+      if(![13,18,20].includes(moduleId))
         details.push({...exam,school:school.school,mandal:school.mandal,management:school.management,
           origin:k==='missing'?'Missing record':'Recorded',status:pending?'Not Submitted':k==='sent'?'Submitted':'Verify'});
     }
@@ -959,7 +959,7 @@ function publicRegister(){
   const directory=table(moduleId===13?'Not Submitted schools':'School directory',list,identity+counts);
   by('notice').textContent=num(list.length)+' schools · '+num(summary.length)+' exams · '+num(list.reduce((n,x)=>n+x.pending,0))+' not submitted';
   return (moduleId===18||moduleId===13?'':info('School filters show submission records only. Clear school filters to see district performance.')+tools(btn('Clear school filters','clearSchoolScope()')))+
-    directory+(moduleId===18?'':table(moduleId===13?'Not Submitted assessments':'School submissions',details,'date subject round '+identity+'status origin'))+
+    directory+([13,18].includes(moduleId)?'':table('School submissions',details,'date subject round '+identity+'status origin'))+
     table('Submission by examination',summary,'date subject round '+counts);
 }
 function changePublic(key,value){
@@ -3991,9 +3991,6 @@ function nonSubmissionReport(){
     tools(btn('All rounds and subjects','F.round=[];F.subject=[];F.date=[];render()','calendar-days'),
       btn('Clear all filters','reset(true)','rotate-ccw'))+
     table('Not Submitted schools',schools,'school mandal management pending explicit missing subject round division code date')+
-    table('Not Submitted assessments',pending.map(x=>({...x,_rows:[x]})),'school code division mandal management subject round date origin status row')+
-    (D.confirmed?table('Missing records counted as Not Submitted',detailRows(missing),identity+' subject round date status scope'):
-      info('Missing assessment records require a confirmed roster and exam schedule.'))+
     table('Schedule and eligibility exceptions',detailRows(rows.filter(x=>x.status==='Not yet scheduled'||!x.eligible)),identity+' subject round date status scope');
 }
 
