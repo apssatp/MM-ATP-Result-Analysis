@@ -163,7 +163,7 @@ let tables = [],
   activeTable = -1;
 function table(title, rows, keys, total = null, detail = false) {
   const id = tables.length,
-    cols = (Array.isArray(keys) ? keys : fields(keys)).filter(k=>k!=='rank');
+    cols = (Array.isArray(keys) ? keys : fields(keys)).filter(k=>!['rank','reported','appeared','absent'].includes(k));
   const t = { id, title, rows, cols, total, detail, page: 0, search: '', sort: '', dir: 1 };
   tables.push(t);
   if (!detail && activeTable < 0) activeTable = id;

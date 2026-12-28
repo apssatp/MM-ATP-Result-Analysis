@@ -39,7 +39,10 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await page.evaluate(()=>go(0));
  assert.equal(await page.evaluate(()=>o.enrolled),selected);
  await page.evaluate(()=>resetPending());
- for(const id of [0,1,2,3,4,5,17,20])await page.evaluate(i=>go(i),id);
+ for(const id of [0,1,2,3,4,5,17,20]){
+   await page.evaluate(i=>go(i),id);
+   assert.ok(await page.evaluate(()=>tables.every(t=>!t.cols.some(k=>['reported','appeared','absent'].includes(k)))));
+ }
  await page.setViewportSize({width:390,height:844});
  await page.waitForTimeout(350);
  console.log('Mobile width',await page.evaluate(()=>document.body.scrollWidth));
