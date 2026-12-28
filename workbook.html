@@ -1,48 +1,70 @@
-<style>
-#start{display:none}
-.welcome main,.welcome aside{display:none}
-.welcome #start{display:block}
-.welcome{background:#f4f7fb}
-.mast{background:#0b2749;color:white;border-bottom:4px solid #dca547}
-.wrap{width:min(1060px,90%);margin:auto}
-.mast .wrap{display:flex;align-items:center;gap:16px;padding:24px 0}
-.mast svg{width:40px;height:40px}
-.mast b{letter-spacing:.8px;font-size:17px}
-.mast small{color:#cedef2}
-.mast span{margin-left:auto;color:#e1edfa}
-.opening{padding:clamp(40px,9vh,105px) 0;display:grid;grid-template-columns:1.1fr 1fr;gap:7%;align-items:center}
-.opening h1{font-size:clamp(30px,4vw,46px);line-height:1.14;letter-spacing:-1.2px;margin:14px 0 20px}
-.opening p{font-size:16px;line-height:1.65;color:#49627b}
-.opening .panel{padding:clamp(21px,3vw,36px);box-shadow:0 9px 24px #1237560a}
-.opening h2{font-size:22px;margin-bottom:10px}
-.opening button{margin:22px 0 15px;min-height:48px;width:100%;font-size:16px}
-.opening .line{font-size:13px;color:#12614c;flex-wrap:nowrap}
-#feedback{color:#9c3138;margin-top:14px}
-#feedback:empty{display:none}
-@media(max-width:760px){.opening{display:block;padding:34px 0}.mast span{display:none}.opening .panel{margin-top:25px}}
-</style>
 <input type="file" id="bookInput" accept=".xlsx" hidden>
-<div id="start">
-<div class="mast"><div class="wrap"><i data-lucide="graduation-cap"></i><div><b>MISSION MARCH – 2027</b><small>School Education Department</small></div><span>Ananthapuramu District, Andhra Pradesh</span></div></div>
-<div class="wrap opening">
-<div><strong>Ananthapuramu District</strong><h1>SSC Academic Performance &amp; Monitoring Dashboard</h1>
-<p>Review attendance, submission status and learning progress across schools, Mandals and assessment rounds.</p></div>
-<div class="panel"><h2>Open assessment data</h2><p>In Google Sheets, choose <b>File → Download → Microsoft Excel (.xlsx)</b>. Select the downloaded workbook containing the Master and List sheets.</p>
-<button class="primary" id="pickBook" onclick="by('bookInput').click()"><i data-lucide="folder-open"></i>Choose Excel workbook</button>
-<div class="line"><i data-lucide="shield-check"></i>Your workbook stays in this browser tab.</div>
-<div id="feedback" role="status"></div></div></div>
-</div>
 <script>
+const districtSnapshot = __DISTRICT_TOTALS__;
+let publicRound='', publicSubject='';
 function initWorkbook(){
-  by('bookInput').onchange=async e=>{
+  by('bookInput').onchange=e=>{
     const file=e.target.files[0];
     e.target.value='';
-    if(!file||busy)return;
-    by('feedback').textContent='Checking workbook…';
-    by('pickBook').disabled=true;
-    load(file);
+    if(file&&!busy)load(file);
   };
-  if(!window.XLSX)by('feedback').textContent='The Excel reader could not load. Check your network and reload the page.';
+  D={...CONFIG,publicOnly:true,confirmed:false};
+  A=analytics_(D);
+  rounds=A.unique(districtSnapshot.totals,'round');
+  publicRound=rounds.at(-1);
+  labels.expected='Recorded';
+  render();
+}
+function changePublic(key,value){
+  if(key==='round')publicRound=value;
+  else publicSubject=value;
+  render();
+}
+function publicDetails(title){
+  const el=by('detail');
+  tables=tables.filter(t=>!t.detail);
+  by('dt').textContent=title;
+  by('dv').innerHTML=table('District assessment totals',rows,'round subject schools sent expected submission '+academic,o,true);
+  paint(tables.at(-1));icons();el.showModal();
+}
+function districtDashboard(){
+  const data=districtSnapshot.totals;
+  const subjects=A.unique(data.filter(x=>x.round===publicRound),'subject');
+  if(!subjects.includes(publicSubject))publicSubject='';
+  F=Object.fromEntries(filterKeys.map(k=>[k,[]]));
+  F.district=['Ananthapuramu'];
+  if(publicRound)F.round=[publicRound];
+  if(publicSubject)F.subject=[publicSubject];
+  const selectScope=(key,values,value,all)=>'<select aria-label="'+labels[key]+'" onchange="changePublic(\''+key+'\',this.value)">'+['',...values].map(v=>'<option value="'+esc(v)+'" '+(value===v?'selected':'')+'>'+esc(v||all)+'</option>').join('')+'</select>';
+  by('filters').innerHTML=selectScope('round',rounds,publicRound,'All rounds')+selectScope('subject',subjects,publicSubject,'All subjects')+btn('Reset','publicSubject="";publicRound=rounds.at(-1);render()','rotate-ccw');
+  const menu=[0,1,2,3,4,5,17];
+  by('nav').innerHTML=menu.map(i=>(i===0?'<small>Monitoring</small>':i===4?'<small>Performance</small>':i===17?'<small>Reports</small>':'')+btn(pages[i],'go('+i+')',symbols[i],moduleId===i?'on':'')).join('');
+  by('notice').textContent='';
+  by('title').textContent=pages[moduleId];
+  by('context').textContent=(publicRound||'All rounds')+' · '+(publicSubject||'All subjects');
+  by('stamp').textContent='Ananthapuramu District · Snapshot from '+new Date(districtSnapshot.date).toLocaleDateString('en-IN',{dateStyle:'long',timeZone:'Asia/Kolkata'});
+  const matchSubject=x=>!publicSubject||x.subject===publicSubject;
+  const bySubject=data.filter(x=>x.round===publicRound&&x.subject&&matchSubject(x)).map(x=>({...x,_name:x.subject}));
+  const byRound=data.filter(x=>x.round&&x.subject===publicSubject).sort((a,b)=>A.cmp(a.round,b.round)).map(x=>({...x,_name:x.round}));
+  rows=data.filter(x=>x.round&&x.subject&&(!publicRound||x.round===publicRound)&&matchSubject(x));
+  o=data.find(x=>x.round===publicRound&&x.subject===publicSubject);
+  comp={change:{}};
+  const hero=cards('schools enrolled submission attendance').replace('class="cards"','class="cards hero"');
+  const stars=()=>grid(chart('Star classification by subject',bySubject,'shine raise bloom','stack'),chart('Distribution of appearances',[{...o,_name:'Stars'}],'shine raise bloom','pie')).replace('class="grid"','class="grid feature"');
+  const cols='schools enrolled sent expected pending submission '+academic;
+  const breakdown=()=>table('District totals by examination',rows,'round subject '+cols,o);
+  let body='';
+  switch(moduleId){
+    case 0:body=hero+stars()+cards('high mid low above pass')+breakdown()+cards('submitted outstanding reported appeared absent absence perfect complete');break;
+    case 1:body=cards('reported appeared absent attendance absence')+grid(chart('Attendance by subject',bySubject,'attendance'),chart('Attendance across rounds',byRound,'attendance','line'))+breakdown();break;
+    case 2:body=cards('sent pending submission pendingRate')+grid(chart('Submission by subject',bySubject,'submission'),chart('Submission across rounds',byRound,'submission','line'))+breakdown();break;
+    case 3:body=cards('high mid low')+stars()+breakdown();break;
+    case 4:body=grid(chart('Attendance by round',byRound,'attendance','line'),chart('Performance by round',byRound,'shine raise bloom','line'))+table('District totals by round',byRound,'round '+cols);break;
+    case 5:body=stars()+table('District totals by subject',bySubject,'subject '+cols,o);break;
+    case 17:body=breakdown()+table('District totals by subject',bySubject,'subject '+cols,o)+table('District totals by round',byRound,'round '+cols);break;
+  }
+  by('view').innerHTML=info('Among Recorded Assessments · '+num(o.valid)+' valid of '+num(o.sent)+' submitted · '+num(o.excluded)+' excluded · '+(rows.length>1?'Student-assessments':'Students'))+body;
+  tables.forEach(paint);icons();jobs.forEach(draw);
 }
 async function readWorkbook(file){
   if(!window.XLSX)throw Error('Excel reader unavailable. Reload the page.');

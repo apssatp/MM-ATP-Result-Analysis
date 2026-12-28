@@ -825,51 +825,73 @@ td:first-child {
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" crossorigin="anonymous" integrity="sha384-OUW9euuUyxyHcAhTqbhI+Iyb8LMssXt/cpz0yXhs9UWG2/R/uaWdakx/4cfww7Vb"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@3.0.4/dist/jspdf.umd.min.js" crossorigin="anonymous" integrity="sha384-5D+9rOA7QhIVVlbglgjfeZ3vcuDz3a+TTrJbV3qiZqHpkTOTowdlTqQXF8E8pw/j"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.2/dist/jspdf.plugin.autotable.min.js" crossorigin="anonymous" integrity="sha384-voAWf+DQNBx+Eya8tGEw2DHSo8aPM0bTyJhi+ZbLLfV6HzrvPV/UqIvc3+ULj7bS"></script>
-</head><body class="welcome"><style>
-#start{display:none}
-.welcome main,.welcome aside{display:none}
-.welcome #start{display:block}
-.welcome{background:#f4f7fb}
-.mast{background:#0b2749;color:white;border-bottom:4px solid #dca547}
-.wrap{width:min(1060px,90%);margin:auto}
-.mast .wrap{display:flex;align-items:center;gap:16px;padding:24px 0}
-.mast svg{width:40px;height:40px}
-.mast b{letter-spacing:.8px;font-size:17px}
-.mast small{color:#cedef2}
-.mast span{margin-left:auto;color:#e1edfa}
-.opening{padding:clamp(40px,9vh,105px) 0;display:grid;grid-template-columns:1.1fr 1fr;gap:7%;align-items:center}
-.opening h1{font-size:clamp(30px,4vw,46px);line-height:1.14;letter-spacing:-1.2px;margin:14px 0 20px}
-.opening p{font-size:16px;line-height:1.65;color:#49627b}
-.opening .panel{padding:clamp(21px,3vw,36px);box-shadow:0 9px 24px #1237560a}
-.opening h2{font-size:22px;margin-bottom:10px}
-.opening button{margin:22px 0 15px;min-height:48px;width:100%;font-size:16px}
-.opening .line{font-size:13px;color:#12614c;flex-wrap:nowrap}
-#feedback{color:#9c3138;margin-top:14px}
-#feedback:empty{display:none}
-@media(max-width:760px){.opening{display:block;padding:34px 0}.mast span{display:none}.opening .panel{margin-top:25px}}
-</style>
-<input type="file" id="bookInput" accept=".xlsx" hidden>
-<div id="start">
-<div class="mast"><div class="wrap"><i data-lucide="graduation-cap"></i><div><b>MISSION MARCH – 2027</b><small>School Education Department</small></div><span>Ananthapuramu District, Andhra Pradesh</span></div></div>
-<div class="wrap opening">
-<div><strong>Ananthapuramu District</strong><h1>SSC Academic Performance &amp; Monitoring Dashboard</h1>
-<p>Review attendance, submission status and learning progress across schools, Mandals and assessment rounds.</p></div>
-<div class="panel"><h2>Open assessment data</h2><p>In Google Sheets, choose <b>File → Download → Microsoft Excel (.xlsx)</b>. Select the downloaded workbook containing the Master and List sheets.</p>
-<button class="primary" id="pickBook" onclick="by('bookInput').click()"><i data-lucide="folder-open"></i>Choose Excel workbook</button>
-<div class="line"><i data-lucide="shield-check"></i>Your workbook stays in this browser tab.</div>
-<div id="feedback" role="status"></div></div></div>
-</div>
+</head><body><input type="file" id="bookInput" accept=".xlsx" hidden>
 <script>
+const districtSnapshot = {"date":"2026-12-28","totals":[{"round":"","subject":"","schools":415,"mandals":32,"enrolled":19692,"exams":10,"submitted":415,"outstanding":19,"expected":4022,"sent":3995,"pending":27,"submission":99.32869219293883,"pendingRate":0.6713078070611636,"complete":396,"perfect":20,"valid":3995,"excluded":0,"reported":192558,"appeared":164209,"absent":28349,"low":40218,"mid":69751,"high":54240,"above":123991,"attendance":85.27768256836902,"absence":14.722317431630989,"shine":33.031076250388224,"raise":42.4769653307675,"bloom":24.491958418844277,"pass":75.50804158115572},{"round":"","subject":"Biological Science","schools":405,"mandals":32,"enrolled":19343,"exams":1,"submitted":405,"outstanding":0,"expected":405,"sent":405,"pending":0,"submission":100,"pendingRate":0,"complete":405,"perfect":110,"valid":405,"excluded":0,"reported":19343,"appeared":16980,"absent":2363,"low":4677,"mid":6432,"high":5871,"above":12303,"attendance":87.78369435971669,"absence":12.216305640283307,"shine":34.57597173144876,"raise":37.879858657243815,"bloom":27.54416961130742,"pass":72.45583038869258},{"round":"","subject":"English","schools":413,"mandals":32,"enrolled":19595,"exams":2,"submitted":413,"outstanding":0,"expected":790,"sent":790,"pending":0,"submission":100,"pendingRate":0,"complete":413,"perfect":68,"valid":790,"excluded":0,"reported":37962,"appeared":32537,"absent":5425,"low":7773,"mid":16644,"high":8120,"above":24764,"attendance":85.70939360413044,"absence":14.290606395869554,"shine":24.956203706549466,"raise":51.15407075022282,"bloom":23.88972554322771,"pass":76.11027445677229},{"round":"","subject":"Hindi","schools":385,"mandals":32,"enrolled":19229,"exams":1,"submitted":373,"outstanding":12,"expected":385,"sent":373,"pending":12,"submission":96.88311688311688,"pendingRate":3.116883116883117,"complete":373,"perfect":100,"valid":373,"excluded":0,"reported":18891,"appeared":15107,"absent":3784,"low":3797,"mid":7791,"high":3519,"above":11310,"attendance":79.96929754909745,"absence":20.030702450902545,"shine":23.293837293969684,"raise":51.572118885284965,"bloom":25.13404382074535,"pass":74.86595617925465},{"round":"","subject":"Mathematics","schools":414,"mandals":32,"enrolled":19674,"exams":2,"submitted":414,"outstanding":0,"expected":824,"sent":824,"pending":0,"submission":100,"pendingRate":0,"complete":414,"perfect":78,"valid":824,"excluded":0,"reported":39212,"appeared":33980,"absent":5232,"low":9249,"mid":12234,"high":12497,"above":24731,"attendance":86.65714577170255,"absence":13.34285422829746,"shine":36.77751618599176,"raise":36.00353148911124,"bloom":27.218952324897,"pass":72.781047675103},{"round":"","subject":"Physical Science","schools":405,"mandals":32,"enrolled":19223,"exams":1,"submitted":405,"outstanding":0,"expected":405,"sent":405,"pending":0,"submission":100,"pendingRate":0,"complete":405,"perfect":96,"valid":405,"excluded":0,"reported":19223,"appeared":16535,"absent":2688,"low":3730,"mid":6866,"high":5939,"above":12805,"attendance":86.01675076730999,"absence":13.983249232690007,"shine":35.917750226791654,"raise":41.524039915331116,"bloom":22.55820985787723,"pass":77.44179014212277},{"round":"","subject":"Social Studies","schools":410,"mandals":32,"enrolled":19499,"exams":2,"submitted":410,"outstanding":0,"expected":806,"sent":806,"pending":0,"submission":100,"pendingRate":0,"complete":410,"perfect":74,"valid":806,"excluded":0,"reported":38516,"appeared":33421,"absent":5095,"low":7502,"mid":13406,"high":12513,"above":25919,"attendance":86.77173122858034,"absence":13.22826877141967,"shine":37.44053140241166,"raise":40.11250411417971,"bloom":22.446964483408635,"pass":77.55303551659136},{"round":"","subject":"Telugu","schools":407,"mandals":32,"enrolled":20064,"exams":1,"submitted":392,"outstanding":15,"expected":407,"sent":392,"pending":15,"submission":96.31449631449631,"pendingRate":3.6855036855036856,"complete":392,"perfect":88,"valid":392,"excluded":0,"reported":19411,"appeared":15649,"absent":3762,"low":3490,"mid":6378,"high":5781,"above":12159,"attendance":80.61923651537788,"absence":19.380763484622122,"shine":36.94165761390504,"raise":40.756597865678316,"bloom":22.30174452041664,"pass":77.69825547958337},{"round":"Round 1","subject":"","schools":415,"mandals":32,"enrolled":19692,"exams":7,"submitted":415,"outstanding":19,"expected":2839,"sent":2812,"pending":27,"submission":99.04896090172596,"pendingRate":0.9510390982740402,"complete":396,"perfect":23,"valid":2812,"excluded":0,"reported":135636,"appeared":114888,"absent":20748,"low":28378,"mid":48779,"high":37731,"above":86510,"attendance":84.70317614792533,"absence":15.29682385207467,"shine":32.84155003133487,"raise":42.45787201448367,"bloom":24.700577954181465,"pass":75.29942204581853},{"round":"Round 1","subject":"Biological Science","schools":405,"mandals":32,"enrolled":19343,"exams":1,"submitted":405,"outstanding":0,"expected":405,"sent":405,"pending":0,"submission":100,"pendingRate":0,"complete":405,"perfect":110,"valid":405,"excluded":0,"reported":19343,"appeared":16980,"absent":2363,"low":4677,"mid":6432,"high":5871,"above":12303,"attendance":87.78369435971669,"absence":12.216305640283307,"shine":34.57597173144876,"raise":37.879858657243815,"bloom":27.54416961130742,"pass":72.45583038869258},{"round":"Round 1","subject":"English","schools":413,"mandals":32,"enrolled":19595,"exams":1,"submitted":413,"outstanding":0,"expected":413,"sent":413,"pending":0,"submission":100,"pendingRate":0,"complete":413,"perfect":89,"valid":413,"excluded":0,"reported":19595,"appeared":16549,"absent":3046,"low":4087,"mid":8357,"high":4105,"above":12462,"attendance":84.45521816789997,"absence":15.544781832100025,"shine":24.805124176687414,"raise":50.49851954800894,"bloom":24.696356275303643,"pass":75.30364372469636},{"round":"Round 1","subject":"Hindi","schools":385,"mandals":32,"enrolled":19229,"exams":1,"submitted":373,"outstanding":12,"expected":385,"sent":373,"pending":12,"submission":96.88311688311688,"pendingRate":3.116883116883117,"complete":373,"perfect":100,"valid":373,"excluded":0,"reported":18891,"appeared":15107,"absent":3784,"low":3797,"mid":7791,"high":3519,"above":11310,"attendance":79.96929754909745,"absence":20.030702450902545,"shine":23.293837293969684,"raise":51.572118885284965,"bloom":25.13404382074535,"pass":74.86595617925465},{"round":"Round 1","subject":"Mathematics","schools":414,"mandals":32,"enrolled":19674,"exams":1,"submitted":414,"outstanding":0,"expected":414,"sent":414,"pending":0,"submission":100,"pendingRate":0,"complete":414,"perfect":96,"valid":414,"excluded":0,"reported":19674,"appeared":16962,"absent":2712,"low":4979,"mid":5997,"high":5986,"above":11983,"attendance":86.21530954559317,"absence":13.784690454406832,"shine":35.29064968753685,"raise":35.35550053059781,"bloom":29.353849781865346,"pass":70.64615021813465},{"round":"Round 1","subject":"Physical Science","schools":405,"mandals":32,"enrolled":19223,"exams":1,"submitted":405,"outstanding":0,"expected":405,"sent":405,"pending":0,"submission":100,"pendingRate":0,"complete":405,"perfect":96,"valid":405,"excluded":0,"reported":19223,"appeared":16535,"absent":2688,"low":3730,"mid":6866,"high":5939,"above":12805,"attendance":86.01675076730999,"absence":13.983249232690007,"shine":35.917750226791654,"raise":41.524039915331116,"bloom":22.55820985787723,"pass":77.44179014212277},{"round":"Round 1","subject":"Social Studies","schools":410,"mandals":32,"enrolled":19499,"exams":1,"submitted":410,"outstanding":0,"expected":410,"sent":410,"pending":0,"submission":100,"pendingRate":0,"complete":410,"perfect":102,"valid":410,"excluded":0,"reported":19499,"appeared":17106,"absent":2393,"low":3618,"mid":6958,"high":6530,"above":13488,"attendance":87.72757577311657,"absence":12.27242422688343,"shine":38.17374020811411,"raise":40.67578627382205,"bloom":21.150473518063837,"pass":78.84952648193617},{"round":"Round 1","subject":"Telugu","schools":407,"mandals":32,"enrolled":20064,"exams":1,"submitted":392,"outstanding":15,"expected":407,"sent":392,"pending":15,"submission":96.31449631449631,"pendingRate":3.6855036855036856,"complete":392,"perfect":88,"valid":392,"excluded":0,"reported":19411,"appeared":15649,"absent":3762,"low":3490,"mid":6378,"high":5781,"above":12159,"attendance":80.61923651537788,"absence":19.380763484622122,"shine":36.94165761390504,"raise":40.756597865678316,"bloom":22.30174452041664,"pass":77.69825547958337},{"round":"Round 2","subject":"","schools":414,"mandals":32,"enrolled":19621,"exams":3,"submitted":414,"outstanding":0,"expected":1183,"sent":1183,"pending":0,"submission":100,"pendingRate":0,"complete":414,"perfect":61,"valid":1183,"excluded":0,"reported":56922,"appeared":49321,"absent":7601,"low":11840,"mid":20972,"high":16509,"above":37481,"attendance":86.64663926074277,"absence":13.35336073925723,"shine":33.47255732852132,"raise":42.52144117110359,"bloom":24.006001500375096,"pass":75.99399849962491},{"round":"Round 2","subject":"English","schools":377,"mandals":32,"enrolled":18367,"exams":1,"submitted":377,"outstanding":0,"expected":377,"sent":377,"pending":0,"submission":100,"pendingRate":0,"complete":377,"perfect":100,"valid":377,"excluded":0,"reported":18367,"appeared":15988,"absent":2379,"low":3686,"mid":8287,"high":4015,"above":12302,"attendance":87.04742200686013,"absence":12.95257799313987,"shine":25.112584438328746,"raise":51.83262446835126,"bloom":23.05479109331999,"pass":76.94520890668001},{"round":"Round 2","subject":"Mathematics","schools":410,"mandals":32,"enrolled":19538,"exams":1,"submitted":410,"outstanding":0,"expected":410,"sent":410,"pending":0,"submission":100,"pendingRate":0,"complete":410,"perfect":107,"valid":410,"excluded":0,"reported":19538,"appeared":17018,"absent":2520,"low":4270,"mid":6237,"high":6511,"above":12748,"attendance":87.10205752891801,"absence":12.897942471081993,"shine":38.25948995181572,"raise":36.64943001527794,"bloom":25.091080032906333,"pass":74.90891996709367},{"round":"Round 2","subject":"Social Studies","schools":396,"mandals":32,"enrolled":19017,"exams":1,"submitted":396,"outstanding":0,"expected":396,"sent":396,"pending":0,"submission":100,"pendingRate":0,"complete":396,"perfect":101,"valid":396,"excluded":0,"reported":19017,"appeared":16315,"absent":2702,"low":3884,"mid":6448,"high":5983,"above":12431,"attendance":85.79166009360046,"absence":14.208339906399537,"shine":36.67177444069874,"raise":39.52191235059761,"bloom":23.806313208703646,"pass":76.19368679129636}]};
+let publicRound='', publicSubject='';
 function initWorkbook(){
-  by('bookInput').onchange=async e=>{
+  by('bookInput').onchange=e=>{
     const file=e.target.files[0];
     e.target.value='';
-    if(!file||busy)return;
-    by('feedback').textContent='Checking workbook…';
-    by('pickBook').disabled=true;
-    load(file);
+    if(file&&!busy)load(file);
   };
-  if(!window.XLSX)by('feedback').textContent='The Excel reader could not load. Check your network and reload the page.';
+  D={...CONFIG,publicOnly:true,confirmed:false};
+  A=analytics_(D);
+  rounds=A.unique(districtSnapshot.totals,'round');
+  publicRound=rounds.at(-1);
+  labels.expected='Recorded';
+  render();
+}
+function changePublic(key,value){
+  if(key==='round')publicRound=value;
+  else publicSubject=value;
+  render();
+}
+function publicDetails(title){
+  const el=by('detail');
+  tables=tables.filter(t=>!t.detail);
+  by('dt').textContent=title;
+  by('dv').innerHTML=table('District assessment totals',rows,'round subject schools sent expected submission '+academic,o,true);
+  paint(tables.at(-1));icons();el.showModal();
+}
+function districtDashboard(){
+  const data=districtSnapshot.totals;
+  const subjects=A.unique(data.filter(x=>x.round===publicRound),'subject');
+  if(!subjects.includes(publicSubject))publicSubject='';
+  F=Object.fromEntries(filterKeys.map(k=>[k,[]]));
+  F.district=['Ananthapuramu'];
+  if(publicRound)F.round=[publicRound];
+  if(publicSubject)F.subject=[publicSubject];
+  const selectScope=(key,values,value,all)=>'<select aria-label="'+labels[key]+'" onchange="changePublic(\''+key+'\',this.value)">'+['',...values].map(v=>'<option value="'+esc(v)+'" '+(value===v?'selected':'')+'>'+esc(v||all)+'</option>').join('')+'</select>';
+  by('filters').innerHTML=selectScope('round',rounds,publicRound,'All rounds')+selectScope('subject',subjects,publicSubject,'All subjects')+btn('Reset','publicSubject="";publicRound=rounds.at(-1);render()','rotate-ccw');
+  const menu=[0,1,2,3,4,5,17];
+  by('nav').innerHTML=menu.map(i=>(i===0?'<small>Monitoring</small>':i===4?'<small>Performance</small>':i===17?'<small>Reports</small>':'')+btn(pages[i],'go('+i+')',symbols[i],moduleId===i?'on':'')).join('');
+  by('notice').textContent='';
+  by('title').textContent=pages[moduleId];
+  by('context').textContent=(publicRound||'All rounds')+' · '+(publicSubject||'All subjects');
+  by('stamp').textContent='Ananthapuramu District · Snapshot from '+new Date(districtSnapshot.date).toLocaleDateString('en-IN',{dateStyle:'long',timeZone:'Asia/Kolkata'});
+  const matchSubject=x=>!publicSubject||x.subject===publicSubject;
+  const bySubject=data.filter(x=>x.round===publicRound&&x.subject&&matchSubject(x)).map(x=>({...x,_name:x.subject}));
+  const byRound=data.filter(x=>x.round&&x.subject===publicSubject).sort((a,b)=>A.cmp(a.round,b.round)).map(x=>({...x,_name:x.round}));
+  rows=data.filter(x=>x.round&&x.subject&&(!publicRound||x.round===publicRound)&&matchSubject(x));
+  o=data.find(x=>x.round===publicRound&&x.subject===publicSubject);
+  comp={change:{}};
+  const hero=cards('schools enrolled submission attendance').replace('class="cards"','class="cards hero"');
+  const stars=()=>grid(chart('Star classification by subject',bySubject,'shine raise bloom','stack'),chart('Distribution of appearances',[{...o,_name:'Stars'}],'shine raise bloom','pie')).replace('class="grid"','class="grid feature"');
+  const cols='schools enrolled sent expected pending submission '+academic;
+  const breakdown=()=>table('District totals by examination',rows,'round subject '+cols,o);
+  let body='';
+  switch(moduleId){
+    case 0:body=hero+stars()+cards('high mid low above pass')+breakdown()+cards('submitted outstanding reported appeared absent absence perfect complete');break;
+    case 1:body=cards('reported appeared absent attendance absence')+grid(chart('Attendance by subject',bySubject,'attendance'),chart('Attendance across rounds',byRound,'attendance','line'))+breakdown();break;
+    case 2:body=cards('sent pending submission pendingRate')+grid(chart('Submission by subject',bySubject,'submission'),chart('Submission across rounds',byRound,'submission','line'))+breakdown();break;
+    case 3:body=cards('high mid low')+stars()+breakdown();break;
+    case 4:body=grid(chart('Attendance by round',byRound,'attendance','line'),chart('Performance by round',byRound,'shine raise bloom','line'))+table('District totals by round',byRound,'round '+cols);break;
+    case 5:body=stars()+table('District totals by subject',bySubject,'subject '+cols,o);break;
+    case 17:body=breakdown()+table('District totals by subject',bySubject,'subject '+cols,o)+table('District totals by round',byRound,'round '+cols);break;
+  }
+  by('view').innerHTML=info('Among Recorded Assessments · '+num(o.valid)+' valid of '+num(o.sent)+' submitted · '+num(o.excluded)+' excluded · '+(rows.length>1?'Student-assessments':'Students'))+body;
+  tables.forEach(paint);icons();jobs.forEach(draw);
 }
 async function readWorkbook(file){
   if(!window.XLSX)throw Error('Excel reader unavailable. Reload the page.');
@@ -1825,7 +1847,7 @@ function detailRows(rows) {
     _rows: [x],
   }));
 }
-function drill(title, rows) {
+function drill(title, rows) { if(D.publicOnly)return publicDetails(title);
   const el = by('detail');
   if (el.open) el.close();
   tables = tables.filter((t) => !t.detail);
@@ -2330,14 +2352,14 @@ function load(force = false) {
   if (busy) return;
   busy = true;
   by('notice').textContent = 'Refreshing assessment records…';
-  function fail(e) { by('feedback').textContent=e.message;by('pickBook').disabled=false;
+  function fail(e) {
     busy = false;
     by('notice').textContent =
       'Cannot open workbook. ' + e.message;
   }
   readWorkbook(force).then((json) => {
       try {
-        const first = !D;
+        const first = !D || D.publicOnly; if(first) moduleId=0;
         D = JSON.parse(json);
         A = analytics_(D);
         rounds = A.unique(
@@ -2349,7 +2371,7 @@ function load(force = false) {
         labels.expected = D.confirmed ? 'Expected' : 'Recorded';
         busy = false;
         by('notice').textContent = '';
-        document.body.classList.remove("welcome"); if (first) reset();
+        if (first) reset();
         else {
           cleanFilters();
           render();
@@ -2477,7 +2499,7 @@ function go(i) {
     metric = 'shine';
   moduleId = i;
   quick = '';
-  if ([4, 10, 11].includes(i)) F.round = [];
+  if(D.publicOnly && i===4)publicRound=''; if ([4, 10, 11].includes(i)) F.round = [];
   if (innerWidth <= 950) document.body.classList.remove('toggle');
   window.scrollTo(0, 0);
   render();
@@ -3318,7 +3340,7 @@ function render(open) {
   treeNodes = [];
   activeTable = -1;
   cache = new Map();
-  by('nav').innerHTML = pages
+  if(D.publicOnly)return districtDashboard(); by('nav').innerHTML = pages
     .map(
       (p, i) =>
         (({

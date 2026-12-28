@@ -3,7 +3,7 @@ SSC Academic Performance & Monitoring Dashboard
 School Education Department · Ananthapuramu District, Andhra Pradesh
 
 ## GitHub Pages
-Open https://apssatp.github.io/MM-ATP-Result-Analysis/ and select an authorised Excel export with Master and List. This browser-only version uses an in-memory workbook. To refresh, open a newer export. No workbook or spreadsheet ID is published. For live Sheets access deploy the Apps Script version below.
+The [public dashboard](https://apssatp.github.io/MM-ATP-Result-Analysis/) opens directly on the latest district overview. Only district-wide summaries by round and subject are embedded. Open workbook is optional for private school-level analysis in the current browser tab. Reload to return to the published snapshot. To refresh published totals, review the authorised data, run `node district.cjs YYYY-MM-DD` with the capture date, review district.json, then rebuild Pages. Never publish the private snapshot or school-level records.
 
 After dashboard source changes run `npm ci --ignore-scripts` and `node build-pages.cjs`, then commit the generated lowercase index.html. Publish the main branch root on GitHub Pages.
 
