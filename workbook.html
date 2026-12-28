@@ -13,11 +13,45 @@ function initWorkbook(){
   rounds=A.unique(districtSnapshot.totals,'round');
   publicRound=rounds.at(-1);
   labels.expected='Recorded';
+  const openLink=()=>{
+    if(!D.publicOnly)return;
+    const page={'#not-submitted':13,'#stars':3,'#progress':4}[location.hash]??0;
+    go(page);
+  };
+  window.addEventListener('hashchange',openLink);
+  openLink();
+}
+const pendingFilters={mandal:'',management:'',school:''};
+function resetPending(){
+  publicRound=publicSubject='';
+  for(const key of Object.keys(pendingFilters))pendingFilters[key]='';
   render();
 }
+function publicPending(selectScope){
+  let list=districtSnapshot.notSubmitted.filter(x=>(!publicRound||publicRound===x.round)&&(!publicSubject||publicSubject===x.subject));
+  let controls=selectScope('round',rounds,publicRound,'All rounds')+
+    selectScope('subject',A.unique(districtSnapshot.totals.filter(x=>x.round===publicRound),'subject'),publicSubject,'All subjects');
+  for(const k of Object.keys(pendingFilters)){
+    const values=A.unique(list,k);
+    if(!values.includes(pendingFilters[k]))pendingFilters[k]='';
+    controls+=selectScope(k,values,pendingFilters[k],{mandal:'All Mandals',management:'All managements',school:'All schools'}[k]);
+    if(pendingFilters[k]){
+      F[k]=[pendingFilters[k]];
+      list=list.filter(x=>x[k]===pendingFilters[k]);
+    }
+  }
+  by('filters').innerHTML=controls+btn('Clear filters','resetPending()','rotate-ccw');
+  const schools=[...A.group(list,['school','mandal','management']).values()].map(a=>({
+    ...a[0],subject:A.unique(a,'subject').join(', '),round:A.unique(a,'round').join(', ')
+  }));
+  by('notice').textContent=num(schools.length)+' schools · '+num(list.length)+' assessments explicitly marked Not Submitted';
+  return table('Not Submitted schools',schools,'school mandal management subject round')+
+    table('Not Submitted assessments',list,'school mandal management subject round');
+}
+
 function changePublic(key,value){
   if(key==='round'){publicRound=value;barBase=barRound='';}
-  else publicSubject=value;
+  else if(key==="subject")publicSubject=value; else pendingFilters[key]=value;
   render();
 }
 function publicDetails(title){
@@ -37,7 +71,7 @@ function districtDashboard(){
   if(publicSubject)F.subject=[publicSubject];
   const selectScope=(key,values,value,all)=>'<select aria-label="'+labels[key]+'" onchange="changePublic(\''+key+'\',this.value)">'+['',...values].map(v=>'<option value="'+esc(v)+'" '+(value===v?'selected':'')+'>'+esc(v||all)+'</option>').join('')+'</select>';
   by('filters').innerHTML=selectScope('round',rounds,publicRound,'All rounds')+selectScope('subject',subjects,publicSubject,'All subjects')+btn('Reset','barBase=barRound=publicSubject="";publicRound=rounds.at(-1);render()','rotate-ccw');
-  const menu=[0,1,2,3,4,5,17];
+  const menu=[0,1,2,3,4,5,13,17];
   by('nav').innerHTML=menu.map(i=>(i===0?'<small>Monitoring</small>':i===4?'<small>Performance</small>':i===17?'<small>Reports</small>':'')+btn(pages[i],'go('+i+')',symbols[i],moduleId===i?'on':'')).join('');
   by('notice').textContent='';
   by('title').textContent=pages[moduleId];
@@ -57,13 +91,14 @@ function districtDashboard(){
   switch(moduleId){
     case 0:body=hero+cards('avgPresent avgAbsent coveredExams absence')+stars()+cards('high mid low above pass')+subjectBars()+breakdown()+cards('submitted outstanding perfect complete');break;
     case 1:body=cards('enrolled avgPresent avgAbsent attendance absence')+grid(chart('Attendance by subject',bySubject,'attendance'),chart('Attendance across rounds',byRound,'attendance','line'))+breakdown();break;
-    case 2:body=cards('sent pending submission pendingRate')+grid(chart('Submission by subject',bySubject,'submission'),chart('Submission across rounds',byRound,'submission','line'))+breakdown();break;
-    case 3:body=cards('high mid low')+stars()+breakdown();break;
-    case 4:body=subjectBars()+grid(chart('Attendance by round',byRound,'attendance','line'),chart('Performance by round',byRound,'shine raise bloom','line'))+table('District totals by round',byRound,'round '+cols);break;
+    case 2:body=tools(btn("Not Submitted schools","go(13)","school"))+cards('sent pending submission pendingRate')+grid(chart('Submission by subject',bySubject,'submission'),chart('Submission across rounds',byRound,'submission','line'))+breakdown();break;
+    case 3:body=starBasis()+cards('high mid low')+starSlide()+stars()+breakdown();break;
+    case 4:body=starSlide()+subjectBars()+grid(chart('Attendance by round',byRound,'attendance','line'),chart('Performance by round',byRound,'shine raise bloom','line'))+table('District totals by round',byRound,'round '+cols);break;
     case 5:body=subjectBars()+stars()+table('District totals by subject',bySubject,'subject '+cols,o);break;
+    case 13:body=publicPending(selectScope);break;
     case 17:body=breakdown()+table('District totals by subject',bySubject,'subject '+cols,o)+table('District totals by round',byRound,'round '+cols);break;
   }
-  by('view').innerHTML=info('Among Recorded Assessments · '+num(o.valid)+' valid of '+num(o.sent)+' submitted · '+num(o.excluded)+' excluded · '+(rows.length>1?'Student-assessments':'Students'))+body;
+  by('view').innerHTML=moduleId===13?body:info('Among Recorded Assessments · '+num(o.valid)+' valid of '+num(o.sent)+' submitted · '+num(o.excluded)+' excluded · '+(rows.length>1?'Student-assessments':'Students'))+body;
   tables.forEach(paint);icons();jobs.forEach(draw);
 }
 async function readWorkbook(file){

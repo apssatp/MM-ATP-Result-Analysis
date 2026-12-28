@@ -10,7 +10,7 @@ function download(id, mode) {
     title,
     scopeText(),
     'Enrolment counts each school once. Present and absent averages use distinct subject exams with valid totals.',
-    'Star percentages use only those present for each assessment. Absentees are excluded.',
+    'Star counts are rounded averages per exam. Percentages use actual attendance and exclude absentees.',
     now() +
       ' · ' +
       (D.confirmed ? 'Scheduled eligible assessments' : 'Among Recorded Assessments') +
@@ -29,6 +29,7 @@ function download(id, mode) {
         ]
       : []),
   ];
+  if(moduleId===13)meta.splice(2,meta.length-2,now()+' · Explicit non-submissions only');
   const cols = t.cols,
     head = cols.map((k) => labels[k] || k),
     total = t.shownTotal;

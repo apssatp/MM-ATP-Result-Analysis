@@ -67,7 +67,7 @@ function verifyLive_() {
   if (
     summary.appeared !== null &&
     (summary.appeared + summary.absent !== summary.reported ||
-      summary.high + summary.mid + summary.low !== summary.appeared)
+      summary.high + summary.mid + summary.low !== summary.starTotal || (summary.enrolled != null && summary.starTotal > summary.enrolled))
   )
     throw Error('Consolidation failed');
   console.log(JSON.stringify({ summary, issues: data.issues.length, confirmed: data.confirmed }));

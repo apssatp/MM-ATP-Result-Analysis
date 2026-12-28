@@ -3,7 +3,7 @@ SSC Academic Performance & Monitoring Dashboard
 School Education Department · Ananthapuramu District, Andhra Pradesh
 
 ## GitHub Pages
-The [public dashboard](https://apssatp.github.io/MM-ATP-Result-Analysis/) opens directly on the latest district overview. Only district-wide summaries by round and subject are embedded. Open workbook is optional for private school-level analysis in the current browser tab. Reload to return to the published snapshot. To refresh published totals, review the authorised data, run `node district.cjs YYYY-MM-DD` with the capture date, review district.json, then rebuild Pages. Never publish the private snapshot or school-level records.
+The [public dashboard](https://apssatp.github.io/MM-ATP-Result-Analysis/) opens directly on the latest district overview. The public data includes district summaries and five fields for explicit non-submissions only — school name, Mandal, management, subject and round. Open workbook is optional for private school-level analysis in the current browser tab. Reload to return to the published snapshot. To refresh published totals, review the authorised data, run `node district.cjs YYYY-MM-DD` with the capture date, review district.json, then rebuild Pages. Keep the snapshot, school codes, enrolment and school results private.
 
 After dashboard source changes run `npm ci --ignore-scripts` and `node build-pages.cjs`, then commit the generated lowercase index.html. Publish the main branch root on GitHub Pages.
 
@@ -20,6 +20,11 @@ Open http://127.0.0.1:8727/ on this PC. If the server is stopped, run `node prev
 5. Select **Deploy → New deployment → Web app**. Execute as **User accessing the web app**. Limit access to the intended organisation or only yourself for testing. Do not publish anonymously or execute as owner. Every user must be authorised to view the full source. The app reads the workbook on each user session, caches per user for five minutes and sends all normalised school assessments to that authorised browser. Filters are not an access boundary. If the workbook has broad link sharing, restrict the web app separately and review sharing with its owner before rollout.
 6. Deploy and test the /exec URL as a viewer and as a signed-in account without workbook access. Restrict project editing to maintainers. Check that the department permits the pinned third-party browser scripts from cdn.jsdelivr.net and Google Fonts. For stricter environments review and self-host those libraries on an approved origin before deployment.
 7. To update an existing app, replace the relevant files, save, use **Deploy → Manage deployments → Edit → New version → Deploy** and check the same /exec URL. Refresh Data after configuration changes. Each other user may need to refresh or wait five minutes. Keep the prior version for rollback.
+
+## Star reports and non-submissions
+Star counts are per-exam averages. The app rounds their combined total to the nearest whole average attendance, capped at unique enrolment. It distributes remaining places by largest fractional remainder. Percentages use unrounded attendance. The Star Classification and Round-wise Progress views include a single-slide comparison with a PDF download.
+
+Not Submitted Schools opens across rounds. Counts reflect only explicit non-submissions. Choose a round, subject, Mandal or management, or use More filters for school code, school and division. Search and export the filtered school or assessment list. Missing scheduled assessments are listed separately.
 
 ## Scope, assumptions and configuration
 - Average present and average absent are the summed headcounts divided by the number of distinct round–subject exams with valid submissions. Each exam has equal weight. The two averages can sum to less than unique enrolment because submission coverage varies by exam. Attendance rates still use total appearances divided by reported student-assessments. Star rates use appearances only.

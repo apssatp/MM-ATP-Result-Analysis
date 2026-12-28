@@ -57,7 +57,7 @@ function review_(te, o, rounds, subjects, managers, ranked, schools, c, d, scope
         ' (' +
         p(o.absence) +
         ').',
-      'షైనింగ్ ' +
+      'పరీక్షకు సగటు సంఖ్యలు — షైనింగ్ ' +
         n(o.high) +
         ' (' +
         p(o.shine) +
@@ -138,7 +138,7 @@ function review_(te, o, rounds, subjects, managers, ranked, schools, c, d, scope
       '). Invalid totals excluded — ' +
       n(o.excluded) +
       '.',
-    'Among those present, Shining Stars accounted for ' +
+    'Rounded averages per exam were as follows. Shining Stars ' +
       n(o.high) +
       ' (' +
       p(o.shine) +

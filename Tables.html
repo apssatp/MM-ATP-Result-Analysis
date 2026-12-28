@@ -30,10 +30,11 @@ const labels = {
   absent: 'Total absences',
   attendance: 'Attendance %',
   absence: 'Absenteeism %',
-  high: 'Shining Stars',
-  mid: 'Raising Stars',
-  low: 'Blooming Stars',
-  above: '10 and above',
+  starTotal: 'Total stars per exam',
+  high: 'Shining Stars per exam',
+  mid: 'Raising Stars per exam',
+  low: 'Blooming Stars per exam',
+  above: '10+ per exam',
   shine: 'Shining %',
   raise: 'Raising %',
   bloom: 'Blooming %',
@@ -50,8 +51,8 @@ const labels = {
   rank: 'Rank',
   serial: 'S.No.',
   gap: 'Shining gap (pp)',
-  needHigh: 'Extra Shining',
-  needLow: 'Fewer Blooming',
+  needHigh: 'Extra Shining per exam',
+  needLow: 'Fewer Blooming per exam',
   needPresent: 'Additional attendance',
   prev: 'Prior Shining %',
   prevAtt: 'Prior attendance %',
@@ -141,7 +142,7 @@ const btn = (text, fn, i = '', cls = '') =>
   '</button>';
 const fields = (s) => s.split(' ').filter(Boolean);
 const identity = 'division mandal management code school';
-const academic = 'coveredExams avgPresent avgAbsent reported appeared absent attendance absence high shine mid raise low bloom above pass';
+const academic = 'coveredExams avgPresent avgAbsent reported appeared absent attendance absence starTotal high shine mid raise low bloom above pass';
 const summary =
   'schools enrolled submitted outstanding submission ' +
   academic +

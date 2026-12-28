@@ -13,7 +13,7 @@ const pages = [
   'Round Comparison',
   'Learning Improvement',
   'Priority Schools',
-  'Pending Submission',
+  'Not Submitted Schools',
   'Rankings & Achievements',
   'Data Validation',
   'Collector Review Report',
@@ -223,7 +223,7 @@ function choose(k, i) {
   const search = by('f' + k)?.querySelector('input[type=search]')?.value || '';
   const v = options(k)[i];
   F[k] = v == null ? [] : F[k].includes(v) ? F[k].filter((s) => s !== v) : [...F[k], v];
-  if (['school', 'code'].includes(k) && F[k].length) {
+  if (moduleId!==13 && ['school', 'code'].includes(k) && F[k].length) {
     moduleId = 9;
     F.round = [];
     if (k === 'school' && F.school.length === 1) F.code = [];
@@ -240,6 +240,7 @@ function go(i) {
   if (!D) return;
   if (i === 14 && !fields('attendance submission shine bloom improvement pass').includes(metric))
     metric = 'shine';
+  if(i===13){F.round=[];F.status=[];F.star=[];if(D.publicOnly){publicRound=publicSubject='';for(const key of Object.keys(pendingFilters))pendingFilters[key]='';}}
   moduleId = i;
   quick = '';
   if ([4, 10, 11].includes(i)) F.round = [];
@@ -367,7 +368,7 @@ function cards(keys, stars = false) {
           '">' +
           fmt(k, v) +
           '</strong><small>' +
-          (bands[k] ? percent(o[rate]) + (['high','mid','low'].includes(k) && o.appeared ? ' of '+num(o.appeared)+' present' : '') + (caption ? ' · ' : '') : '') +
+          (bands[k] ? percent(o[rate]) + (['high','mid','low'].includes(k) && o.appeared ? ' of attendees' : '') + (caption ? ' · ' : '') : '') +
           (caption || '') +
           '</small>' +
           (d != null ? '<small>' + trend(rate, d) + ' vs prior</small>' : '') +
@@ -376,7 +377,7 @@ function cards(keys, stars = false) {
               num(comp.before[k]) +
               ' · ' +
               percent(comp.before[rate]) +
-              '<br>Count change ' +
+              '<br>Change per exam ' +
               num(comp.change[k]) +
               '<br>Target ' +
               percent(target) +
@@ -478,8 +479,8 @@ function matrix() {
         t = D.targets[rate || metric],
         latest = A.stats(a.get(JSON.stringify([rr[vals.lastIndexOf(v)]])) || []);
       const required =
-        rate && t != null && latest.appeared
-          ? (A.lower(metric) ? Math.floor : Math.ceil)((latest.appeared * t) / 100)
+        rate && t != null && latest.starTotal
+          ? (A.lower(metric) ? Math.floor : Math.ceil)((latest.starTotal * t) / 100)
           : null;
       return {
         ...x,
@@ -503,7 +504,7 @@ function matrix() {
   });
   return (
     metricPicker() +
-    subjectBars() +
+    starSlide() + subjectBars() +
     table('Subject progress · ' + labels[metric], list, [
       'subject',
       ...rr.map((r, i) => 'r' + i),
@@ -671,7 +672,7 @@ function submissions() {
   );
   const total = { ...o, _name: 'Submission', _rows: rows };
   return (
-    cards('sent pending submission pendingRate') +
+    tools(btn('Not Submitted schools','go(13)','school')) + cards('sent pending submission pendingRate') +
     table(
       'Submission by examination',
       groups('round subject'),
@@ -695,9 +696,12 @@ function submissions() {
     )
   );
 }
+function starBasis(){
+  return info('Unique enrolment '+num(o.enrolled)+' · Average stars per exam '+num(o.starTotal)+' · '+num(o.coveredExams)+' valid exams · Percentages use actual attendance.');
+}
 function stars() {
   return (
-    cards('high mid low', true) +
+    starBasis() + cards('high mid low', true) + starSlide() +
     grid(
       chart('Star ratings among attendees', [{ ...o, _rows: rows, _name: 'Stars' }], 'shine raise bloom', 'pie'),
       chartBy('subject', 'Subject distribution', 'shine raise bloom', 'stack'),
@@ -835,6 +839,25 @@ function profile() {
     chartBy('code', 'Attendance and 10+ performance', 'attendance pass', 'scatter')
   );
 }
+function nonSubmissionReport(){
+  const pending=rows.filter(x=>x.expected && x.status==='Not Submitted');
+  const missing=rows.filter(x=>x.expected && x.status==='Missing');
+  const schools=[...A.group(pending,['code']).values()].map(a=>({
+    ...a[0],_rows:a,explicit:a.length,
+    subject:A.unique(a,'subject').join(', '),
+    round:A.unique(a,'round').join(', '),
+    date:A.unique(a,'date').join(', ')
+  })).sort((a,b)=>A.cmp(a.mandal,b.mandal)||A.cmp(a.school,b.school));
+  return info(num(schools.length)+' distinct schools · '+num(pending.length)+' assessments explicitly marked Not Submitted. Select a count for assessment details.')+
+    tools(btn('All rounds and subjects','F.round=[];F.subject=[];F.date=[];render()','calendar-days'),
+      btn('Clear all filters','reset(true)','rotate-ccw'))+
+    table('Not Submitted schools',schools,'school mandal management explicit subject round division code date')+
+    table('Not Submitted assessments',pending.map(x=>({...x,_rows:[x]})),'school code division mandal management subject round date total status row')+
+    (D.confirmed?table('Missing scheduled records',detailRows(missing),identity+' subject round date status scope'):
+      info('Missing assessment records require a confirmed roster and exam schedule.'))+
+    table('Schedule and eligibility exceptions',detailRows(rows.filter(x=>x.status==='Not yet scheduled'||!x.eligible)),identity+' subject round date status scope');
+}
+
 function pendingTable() {
   const a = selectCount(rows, 'pending');
   return table(
@@ -1018,15 +1041,7 @@ function content() {
       );
     case 12:
       return alerts();
-    case 13:
-      return (
-        pendingTable() +
-        table(
-          'Schedule and eligibility exceptions',
-          detailRows(rows.filter((x) => x.status === 'Not yet scheduled' || !x.eligible)),
-          identity + ' subject round date status scope',
-        )
-      );
+    case 13:return nonSubmissionReport();
     case 14:
       return (
         info(

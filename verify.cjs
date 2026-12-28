@@ -32,6 +32,12 @@ function verify(raw, rows) {
   }
   assert.equal(s.enrolled,[...latest.values()].reduce((sum,x)=>sum+x.total,0));
   assert.equal(b + r + h, n);
+  assert.equal(s.high+s.mid+s.low,s.starTotal);
+  assert.ok(s.starTotal<=s.enrolled);
+  for(const [v,total] of [[s.high,h],[s.mid,r],[s.low,b]]) {
+    assert.ok(Number.isInteger(v));
+    if(s.enrolled>=n/exams) assert.ok(Math.abs(v-total/exams)<1);
+  }
   for (const [k, v] of Object.entries({
     expected: raw.length,
     sent: submitted.length,
@@ -41,9 +47,7 @@ function verify(raw, rows) {
     reported: total,
     absent: abs,
     appeared: n,
-    high: h,
-    mid: r,
-    low: b,
+    starTotal: Math.min(s.enrolled,Math.round(n/exams)),
     attendance: (100 * n) / total,
     absence: (100 * abs) / total,
     shine: (100 * h) / n,
@@ -51,8 +55,8 @@ function verify(raw, rows) {
     raise: (100 * r) / n,
     pass: (100 * (n - b)) / n,
     needPresent: Math.max(0, Math.ceil((total * 98) / 100) - n),
-    needLow: Math.max(0, b - Math.floor((n * 5) / 100)),
-    needHigh: Math.max(0, Math.ceil((n * 60) / 100) - h),
+    needLow: Math.max(0, s.low - Math.floor((s.starTotal * 5) / 100)),
+    needHigh: Math.max(0, Math.ceil((s.starTotal * 60) / 100) - s.high),
   }))
     assert.equal(s[k], v, k);
   return s;

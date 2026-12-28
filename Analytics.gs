@@ -83,9 +83,25 @@ function analytics_(data) {
       if (a.every((x) => x.status === 'Submitted')) o.complete++;
       if (a.every((x) => x.valid && !x.absent) && a.some((x) => x.total > 0)) o.perfect++;
     }
+    // Round the category averages together so that they add up to the
+    // rounded mean present. Rates above always retain their raw denominators.
+    o.starTotal = coveredExams ? Math.min(o.enrolled ?? Infinity, Math.round(o.avgPresent)) : null;
+    if (coveredExams) {
+      const counts = [high, mid, low];
+      const scaled = o.starTotal < Math.round(o.avgPresent);
+      const divisor = scaled ? appeared : coveredExams;
+      const parts = counts.map((n,i) => {
+        const numerator = scaled ? n * o.starTotal : n;
+        return {i, whole: Math.floor(numerator/divisor), remainder: numerator % divisor};
+      });
+      const left = o.starTotal - parts.reduce((n,x)=>n+x.whole,0);
+      parts.slice().sort((a,b)=>b.remainder-a.remainder||a.i-b.i).slice(0,left).forEach(x=>x.whole++);
+      [o.high,o.mid,o.low]=parts.map(x=>x.whole);
+      o.above=o.high+o.mid;
+    }
     o.gap = gap(o.shine, 'shine');
-    o.needHigh = appeared ? Math.max(0, Math.ceil((appeared * T.shine) / 100) - high) : null;
-    o.needLow = appeared ? Math.max(0, low - Math.floor((appeared * T.bloom) / 100)) : null;
+    o.needHigh = appeared ? Math.max(0, Math.ceil((o.starTotal * T.shine) / 100) - o.high) : null;
+    o.needLow = appeared ? Math.max(0, o.low - Math.floor((o.starTotal * T.bloom) / 100)) : null;
     o.needPresent = reported ? Math.max(0, Math.ceil((reported * T.attendance) / 100) - appeared) : null;
     if (!valid.length)
       for (const k of ['reported', 'appeared', 'absent', 'low', 'mid', 'high', 'above']) o[k] = null;

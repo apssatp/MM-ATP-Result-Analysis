@@ -20,6 +20,7 @@ function savePlot(id) {
   a.click();
 }
 function draw({ id, title, groups: g, metrics: m, type }) {
+  if(type==='starSlide')return drawStarSlide(jobs[id]);
   if(type==='subjectBars')return drawSubjectBars(jobs[id]);
   const el = by('c' + id);
   if (!window.echarts) {
@@ -57,7 +58,7 @@ function draw({ id, title, groups: g, metrics: m, type }) {
           x._name,
           ...(x.appeared!=null && m.some(k=>['shine','raise','bloom'].includes(k)) ? ['Star ratings based on '+num(x.appeared)+' present'] : []),
           ...keys.map((k) => (labels[k] || k) + '  ' + fmt(k, x[k])),
-          ...['high', 'mid', 'low', 'absent', 'appeared']
+          ...['high', 'mid', 'low', 'avgAbsent', 'avgPresent']
             .filter((k) => x[k] != null)
             .map(
               (k) =>
@@ -71,8 +72,8 @@ function draw({ id, title, groups: g, metrics: m, type }) {
                       high: 'shine',
                       mid: 'raise',
                       low: 'bloom',
-                      absent: 'absence',
-                      appeared: 'attendance',
+                      avgAbsent: 'absence',
+                      avgPresent: 'attendance',
                     }[k]
                   ],
                 ),
@@ -99,8 +100,8 @@ function draw({ id, title, groups: g, metrics: m, type }) {
   };
   if (pie) {
     option.title = {
-      text: num(m[0] === 'submission' ? g[0].expected : g[0].appeared),
-      subtext: m[0] === 'submission' ? 'Assessments' : 'Appeared',
+      text: num(m[0] === 'submission' ? g[0].expected : g[0].starTotal),
+      subtext: m[0] === 'submission' ? 'Assessments' : 'Stars per exam',
       left: 'center',
       top: '35%',
       itemGap: 3,
@@ -113,7 +114,7 @@ function draw({ id, title, groups: g, metrics: m, type }) {
         radius: ['48%', '68%'],
         center: ['50%', '44%'],
         stillShowZeroSum: false,
-        label: { formatter: (v) => percent(v.value) },
+        label: { show:true, formatter: (v) => percent(v.value) },
         data: m.map((k) => ({
           name: labels[k],
           value: g[0][k],
@@ -143,12 +144,14 @@ function draw({ id, title, groups: g, metrics: m, type }) {
       areaStyle: type === 'area' ? { opacity: 0.14 } : undefined,
       barMaxWidth: 68,
       label: {
-        show: type === 'stack' && g.length <= 5,
-        position: 'inside',
-        formatter: (v) => (v.value > 8 ? percent(v.value) : ''),
-        fontWeight: 'bold',
-        color: k === 'raise' ? '#472100' : 'white',
+        show:true,
+        position:type==='stack'||horizontal?'inside':'top',
+        formatter:v=>v.value==null?'':fmt(/^s\d+$/.test(k)?metric:k,v.value),
+        fontWeight:600, fontSize:11,
+        color:type==='stack'?(k==='raise'?'#472100':'white'):horizontal?'#fff':'#193653',
+        ...(horizontal||type==='stack'?{textBorderWidth:1,textBorderColor:'rgba(0,0,0,.15)'}:{}),
       },
+      labelLayout:{hideOverlap:true},
       stack: type === 'stack' ? 'total' : undefined,
       symbolSize: 8,
       data: g.map((x) =>
@@ -168,6 +171,7 @@ function draw({ id, title, groups: g, metrics: m, type }) {
       option.series.push({
         type: 'scatter',
         name: 'Target',
+        label:{show:true,position:'left',formatter:v=>percent(v.value[0]),color:'#122b49',backgroundColor:'#fff',padding:2},
         symbol: 'rect',
         symbolSize: [4, 30],
         itemStyle: { color: '#0a2344' },
@@ -177,7 +181,7 @@ function draw({ id, title, groups: g, metrics: m, type }) {
     if (scatter) {
       option.xAxis = { ...value, name: 'Attendance', nameLocation: 'middle', nameGap: 28 };
       option.yAxis = { ...value, name: '10 and above' };
-      option.series = [{ type: 'scatter', symbolSize: 10, data: g.map((x) => [x.attendance, x.pass]) }];
+      option.series = [{ type: 'scatter', symbolSize: 10, label:{show:true,position:'top',formatter:v=>names[v.dataIndex]+' · '+percent(v.value[1]),fontSize:10}, labelLayout:{hideOverlap:true}, data: g.map((x) => [x.attendance, x.pass]) }];
     }
     if (heat) {
       option.xAxis = { ...cat, data: m.map((k) => labels[k]), axisLabel: { rotate: 0 } };
@@ -303,8 +307,8 @@ function drawSubjectBars({id,data,periods,measure}){
       data:data.map(x=>x.values[i]),label:{show:true,position:'top',fontSize:11,color:'#173452',formatter:v=>percent(v.value)},
       labelLayout:{hideOverlap:true}})),
     media:[{query:{maxWidth:Math.max(450,data.length*103)},option:{
-      grid:{left:32,right:8,bottom:45},xAxis:{axisLabel:{rotate:42,fontSize:10,formatter:s=>s.replaceAll(' ','\n')}},
-      series:[{label:{show:false}},{label:{show:false}}]
+      grid:{left:32,right:8,bottom:45,top:56},xAxis:{axisLabel:{rotate:42,fontSize:10,formatter:s=>s.replaceAll(' ','\n')}},
+      series:[{label:{show:true,rotate:90,position:'top',align:'left',verticalAlign:'middle',fontSize:10}},{label:{show:true,rotate:90,position:'top',align:'left',verticalAlign:'middle',fontSize:10}}]
     }}]
   });
   p.on('click',v=>{
@@ -317,4 +321,87 @@ function drawSubjectBars({id,data,periods,measure}){
 }
 
 function changeBarRound(i,value){if(i===0){if(value===barRound)barRound=barBase;barBase=value;}else{if(value===barBase)barBase=barRound;barRound=value;}}
+function starSlide(){
+  const source=D.publicOnly?districtSnapshot.totals.filter(x=>x.round&&x.subject&&(!publicSubject||x.subject===publicSubject)):historyRows.filter(x=>x.expected);
+  const periods=F.round.length>1?F.round:rounds;
+  const selected=source.filter(x=>periods.includes(x.round));
+  const grouped=A.group(selected,['subject','round']);
+  const items=[];
+  for(const subject of A.unique(selected,'subject')){
+    for(const round of periods){
+      const subset=grouped.get(JSON.stringify([subject,round]))||[];
+      items.push({subject,round,subset,stats:D.publicOnly?subset[0]:A.stats(subset)});
+    }
+  }
+  const id=jobs.length;
+  const title='Star ratings by subject and round';
+  jobs.push({id,title,type:'starSlide',items});
+  return '<article class="panel starSlide"><div class="line"><h2>'+title+'</h2>'+
+    btn('Full screen','full(by("c'+id+'").closest("article"))','maximize','compact')+
+    btn('Save PNG','savePlot('+id+')','download','compact')+
+    btn('Download slide','saveStarSlide('+id+')','file-down')+
+    '</div><small>All available rounds · Each bar represents students present for one exam.</small>'+
+    '<div style="overflow-x:auto"><div class="chart" style="min-width:830px;height:'+Math.max(340,items.length*33+94)+'px" id="c'+id+'"></div></div></article>';
+}
+function drawStarSlide({id,items}){
+  const el=by('c'+id);
+  if(!window.echarts||!items.length){el.textContent='No chart available for this selection.';return}
+  const p=plots[id]=echarts.init(el);
+  const keys=['shine','raise','bloom'],counts=['high','mid','low'],names=['Shining Stars','Raising Stars','Blooming Stars'];
+  const compact=el.clientWidth<1000;
+  p.setOption({
+    animation:false, backgroundColor:'#fff',color:['#00835c','#f5a337','#c53745'],
+    grid:{top:48,left:compact?194:234,right:30,bottom:38},
+    legend:{top:8,data:names,textStyle:{color:'#163655',fontSize:14}},
+    tooltip:{trigger:'axis',renderMode:'richText',confine:true,formatter:entries=>{
+      const x=items[entries[0]?.dataIndex];if(!x)return '';
+      const s=x.stats;
+      return [x.subject+' · '+x.round,...(s?.appeared?keys.map((k,j)=>names[j]+'   '+num(s[counts[j]])+'   '+percent(s[k])):['Results unavailable']), 'Present   '+num(s?.appeared)].join('\n');
+    }},
+    xAxis:{type:'value',min:0,max:100,interval:20,axisLabel:{formatter:'{value}%'},splitLine:{lineStyle:{color:'#dfe9f3'}}},
+    yAxis:{type:'category',inverse:true,axisTick:{show:false},axisLine:{show:false},
+      data:items.map(x=>x.subject+' · '+x.round),
+      axisLabel:{interval:0,margin:10,fontSize:compact?12:14,color:'#142f50'},
+      splitArea:{show:true,areaStyle:{color:['#f4f7fb','#fff']}}},
+    series:[...keys.map((k,j)=>({name:names[j],type:'bar',stack:'stars',barWidth:'81%',
+      data:items.map(x=>x.stats?.[k]??null),
+      label:{show:true,position:'inside',fontWeight:600,color:j===1?'#452300':'#fff',fontSize:compact?11:13,
+        formatter:v=>{const x=items[v.dataIndex].stats;
+          if(v.value==null||v.value<6)return '';
+          return (v.value>=(compact?18:14)?num(x[counts[j]])+'  ·  ':'')+percent(v.value);
+        }},
+      labelLayout:{hideOverlap:true}
+    })),{name:'Unavailable',type:'scatter',symbolSize:0.1,silent:true,
+      data:items.map((x,i)=>[x.stats?.appeared?null:50,i]),
+      label:{show:true,position:'inside',color:'#53687e',formatter:'N/A  ·  Results unavailable'}}]
+  });
+  p.on('click',v=>{
+    const x=items[v.dataIndex];if(!x?.subset.length)return;
+    if(D.publicOnly){publicSubject=x.subject;publicRound=x.round;render();publicDetails(x.subject+' · '+x.round)}
+    else drill(x.subject+' · '+x.round,x.subset);
+  });
+  observer.observe(el);
+}
+function saveStarSlide(id){
+  if(!plots[id]||!window.jspdf){alert('Slide export needs the chart and PDF libraries. Reload and retry.');return}
+  const job=jobs[id],pdf=new jspdf.jsPDF({orientation:'landscape',format:[1280,720],unit:'pt'});
+  const canvas=document.createElement('div');
+  canvas.style.cssText='position:fixed;left:-3000px;top:0;width:1200px;height:550px';
+  document.body.appendChild(canvas);
+  const chart=echarts.init(canvas);
+  try{
+    const opts=plots[id].getOption();
+    opts.grid[0].left=234;
+    opts.yAxis[0].axisLabel.fontSize=Math.min(15,Math.floor(410/job.items.length));
+    opts.series.forEach(s=>{s.label.fontSize=Math.min(14,Math.floor(340/job.items.length))});
+    chart.setOption(opts);
+    pdf.setTextColor('#102e51');pdf.setFont('helvetica','bold');pdf.setFontSize(30);
+    pdf.text(job.title,42,48);
+    pdf.setFont('helvetica','normal');pdf.setFontSize(16);
+    pdf.text('Mission March 2027   |   Ananthapuramu District   |   '+(D.publicOnly?'District totals as of '+districtSnapshot.date:'Filtered assessment results'),42,78);
+    pdf.addImage(chart.getDataURL({pixelRatio:2,backgroundColor:'#ffffff'}),'PNG',40,98,1200,550);
+    pdf.setFontSize(15);pdf.text('Each bar shows student counts and shares of attendance for one subject exam. N/A indicates unavailable results.',42,686);
+    pdf.save('Mission-March-Star-Ratings.pdf');
+  }finally{chart.dispose();canvas.remove()}
+}
 </script>
