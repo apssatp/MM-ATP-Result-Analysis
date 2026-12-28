@@ -74,7 +74,38 @@ for(const day of ['',...a.unique(selected,'date')]){
  }
 }
 const undated=[...a.group(data.undated,['round','subject']).values()].map(xs=>({round:xs[0].round,subject:xs[0].subject,undatedCount:xs.length}));
-const publicData={date,start:CONFIG.startDate,subjectOrder,roundOrder,directory,mandals,mandalStats,exams,undated,totals};
+// Build management totals directly at each geographic level. Never derive a parent
+// by adding only the published children, since small cells are suppressed.
+const groups=[];
+for(const dims of [['management'],['division','management'],['division','mandal','management']]){
+ for(const xs of a.group(selected,dims).values()){
+   const first=xs[0], stats=a.stats(xs);
+   const results=a.group(xs.filter(x=>x.valid),['date','round','subject']);
+   groups.push({division:dims.includes('division')?first.division:'',
+     mandal:dims.includes('mandal')?first.mandal:'',management:first.management,
+     values:[[stats.schools,stats.enrolled],...exams.map(e=>{
+       const valid=results.get(JSON.stringify([e.date,e.round,e.subject]))||[];
+       return [valid.length,...['total','absent','high','mid','low'].map(k=>valid.reduce((n,x)=>n+x[k],0))];
+     })]});
+ }
+}
+// Hide one additional cell when subtraction from a published total would reveal
+// a single school. Repeat across departments and geographic subdivisions.
+const partitions=[...a.group(groups,['division','mandal']).values(),
+ ...a.group(groups.filter(g=>g.division&&!g.mandal),['management']).values(),
+ ...a.group(groups.filter(g=>g.mandal),['division','management']).values()];
+for(let i=0;i<=exams.length;i++){
+ const hidden=new Set(groups.filter(g=>g.values[i][0]===1));
+ for(const part of partitions){
+   const withheld=part.reduce((n,g)=>n+(hidden.has(g)?g.values[i][0]:0),0);
+   if(withheld!==1)continue;
+   const extra=part.filter(g=>!hidden.has(g)&&g.values[i][0]>1).sort((a,b)=>a.values[i][0]-b.values[i][0])[0];
+   if(extra)hidden.add(extra);
+ }
+ for(const g of hidden)g.values[i]=null;
+}
+const departments=groups.map(({values,...g})=>({...g,enrolled:values[0]?.[1]??null,results:values.slice(1)}));
+const publicData={departments,date,start:CONFIG.startDate,subjectOrder,roundOrder,directory,mandals,mandalStats,exams,undated,totals};
 const json=JSON.stringify(publicData,null,2);
 assert.ok(!roster.some(s=>json.includes(s.code)),'Private code in public data');
 fs.writeFileSync('district.json',json+'\n');

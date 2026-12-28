@@ -6,6 +6,7 @@ const labels = {
   school: 'School',
   code: 'UDISE code',
   management: 'Management',
+  department:'Department',
   round: 'Round',
   subject: 'Subject',
   date: 'Exam date',
@@ -233,7 +234,7 @@ function paint(t) {
   }
   if (cols.includes('serial')) a.forEach((x, i) => (x.serial = i + 1));
   const isMandalSub = cols.includes('schoolsPending') && cols.includes('mandal') && cols.includes('totalSchools');
-  const isMandalStar = t.title.toLowerCase().includes('star rating') && cols.includes('mandal');
+  const isMandalStar = t.title.toLowerCase().includes('star rating') && (cols.includes('mandal')||cols.includes('department'));
   const cells = (x, foot = false) =>
     cols
       .map((k, j) => {

@@ -172,6 +172,14 @@ function draw({ id, title, groups: g, metrics: m, type }) {
       ),
     }));
     if (type === 'stack' && m.every((k) => pctKeys.includes(k))) option.yAxis.max = 100;
+    if(type==='stack'&&moduleId===23){
+      const top=option.series.find(s=>s.name===labels.bloom);
+      if(top)top.label={...top.label,position:'top',color:'#ae2636',textBorderWidth:0};
+      option.xAxis.axisLabel={interval:0,fontSize:10,formatter:s=>s.replaceAll(' ','\n')};
+      if(g.length>3)option.media=[{query:{maxWidth:770},option:{
+        grid:{bottom:70},dataZoom:[{type:'slider',xAxisIndex:0,height:14,bottom:32,startValue:0,endValue:2}]
+      }}];
+    }
     if (type === 'bullet') {
       el.style.height = (g.length * 50 + 72) + 'px';
       p.resize();
@@ -234,6 +242,8 @@ function draw({ id, title, groups: g, metrics: m, type }) {
   p.on('click', (v) => {
     const x = g[pie ? 0 : heat ? v.value[1] : v.dataIndex];
     if(D.publicOnly && x){
+      if(moduleId===23)return changePublic('management',x.department);
+      if(moduleId===22)return changePublic('mandal',x.mandal);
       const subset=rows.filter(r=>(!x.subject||r.subject===x.subject)&&(!x.round||r.round===x.round));
       return publicDetails(x._name,subset);
     }

@@ -23,9 +23,10 @@ const pages = [
   'Submission Table Report',
   'Mandal-wise Submission Report',
   'Mandal-wise Star Rating Report',
+  'Department-wise Star Rating Report',
 ];
 const symbols = fields(
-  'layout-dashboard users-round clipboard-check star chart-no-axes-combined book-open network map-pin building-2 school git-compare trending-up siren clock trophy shield-check notebook-text download list-checks calendar-clock table-properties building award',
+  'layout-dashboard users-round clipboard-check star chart-no-axes-combined book-open network map-pin building-2 school git-compare trending-up siren clock trophy shield-check notebook-text download list-checks calendar-clock table-properties building award landmark',
 );
 const filterKeys = fields(
   'district division mandal management school code round subject date status star scope',
@@ -982,7 +983,7 @@ function sortMandalStars(list) {
     (a, b) =>
       (b.shine ?? -1) - (a.shine ?? -1) ||
       (b.raise ?? -1) - (a.raise ?? -1) ||
-      A.cmp(a.mandal, b.mandal),
+      A.cmp(a._name,b._name),
   );
 }
 function absentFilterPicker() {
@@ -997,7 +998,8 @@ function absentFilterPicker() {
     "absentFilter=this.selectedIndex===1?'with':this.selectedIndex===2?'none':'';render()",
   );
 }
-function mandalStarReport() {
+function groupedStarReport(key) {
+  const department=key==='management', title=department?'Department':'Mandal';
   const due = rows.filter((x) => x.expected);
   const filteredRows =
     absentFilter === 'with'
@@ -1005,20 +1007,21 @@ function mandalStarReport() {
       : absentFilter === 'none'
         ? due.filter((x) => x.valid && x.absent === 0)
         : due;
-  const fullByMandal = A.group(due, ['mandal']);
-  const byMandal = A.group(filteredRows, ['mandal']);
+  const fullByMandal = A.group(due, [key]);
+  const byMandal = A.group(filteredRows, [key]);
   const records = [];
   for (const [mKey, baseRows] of fullByMandal) {
-    const mandal = baseRows[0].mandal || 'Unspecified';
+    const name = baseRows[0][key] || 'Unspecified';
     const division = baseRows[0].division || '';
     const baseStats = A.stats(baseRows);
     const activeRows = byMandal.get(mKey) || [];
     const s = A.stats(activeRows);
     records.push({
       ...s,
-      mandal,
+      [key]:name,
+      department:name,
       division,
-      _name: mandal,
+      _name:name,
       enrolled: baseStats.enrolled,
       avgPresent: s.avgPresent != null ? Math.round(s.avgPresent) : null,
       avgAbsent: s.avgAbsent != null ? Math.round(s.avgAbsent) : null,
@@ -1033,16 +1036,17 @@ function mandalStarReport() {
     ? {
         ...totalActive,
         serial: '',
-        mandal: 'Total',
+        [key]: 'Total',
         enrolled: totalBase.enrolled,
         avgPresent: totalActive.avgPresent != null ? Math.round(totalActive.avgPresent) : null,
         avgAbsent: totalActive.avgAbsent != null ? Math.round(totalActive.avgAbsent) : null,
       }
     : null;
-  const cols = 'serial mandal enrolled avgPresent avgAbsent high shine mid raise low bloom';
+  const cols = 'serial '+(department?'department':'mandal')+' enrolled avgPresent avgAbsent high shine mid raise low bloom';
   return (
     tools(
       absentFilterPicker(),
+      btn(pages[department?22:23],department?'go(22)':'go(23)',department?'award':'landmark'),
       btn('Mandal-wise Submission Report', 'go(21)', 'building'),
       btn('Clear filters', 'reset(true)', 'rotate-ccw'),
     ) +
@@ -1053,9 +1057,9 @@ function mandalStarReport() {
         num(totalBase.schools) +
         ' schools. Average Attendance, Average Absents, and star counts are integers. Percentages are calculated on Attendance only (excluding absentees). Sorted by Shining % descending, then Raising % descending.',
     ) +
-    table('Mandal-wise Star Rating Report', records, cols, totalRowObj) +
+    table(title+'-wise Star Rating Report', records, cols, totalRowObj) +
     chart(
-      'Mandal-wise star distribution (sorted by Shining %)',
+      title+'-wise star distribution (sorted by Shining %)',
       records,
       'shine raise bloom',
       'stack',
@@ -1121,7 +1125,7 @@ function alerts() {
 function overview() {
   return (
     cards('schools enrolled submission attendance').replace('class="cards"', 'class="cards hero"') +
-    tools(btn('Mandal-wise Submission Report','go(21)','building'),btn('Mandal-wise Star Rating Report','go(22)','award')) +
+    tools(btn('Mandal-wise Submission Report','go(21)','building'),btn('Mandal-wise Star Rating Report','go(22)','award'),btn(pages[23],'go(23)','landmark')) +
     starChart() +
     cards('avgPresent avgAbsent coveredExams absence') +
     grid(
@@ -1313,7 +1317,8 @@ function content() {
       return report();
     case 20:return submissionTable(groups('date round subject').filter(x=>x.expected));
     case 21:return mandalSubmissionReport();
-    case 22:return mandalStarReport();
+    case 22:return groupedStarReport('mandal');
+    case 23:return groupedStarReport('management');
     case 18:return info(num(groups('code').length)+' schools in selection · '+num(D.roster.length)+' unique roster codes')+table('School directory',groups('code'),identity+' expected sent explicit missing pending submission',o);
     case 19:return tools(btn('All undated records','reset(true)'))+info('Review missing dates in Master AC. These records do not affect dated totals or create missing submissions.')+table('Undated assessments',D.undated.filter(x=>match(x,['date'])&&(!eligibleCodes||eligibleCodes.has(x.code))),'row '+identity+' subject round status origin');
     case 17:
@@ -1339,7 +1344,7 @@ function render(open) {
   treeNodes = [];
   activeTable = -1;
   cache = new Map();
-  by('nav').innerHTML = pages.map((_,i)=>i).filter(i=>![20,21,22].includes(i)).flatMap(i=>i===2?[2,20,21]:i===3?[3,22]:[i])
+  by('nav').innerHTML = pages.map((_,i)=>i).filter(i=>![20,21,22,23].includes(i)).flatMap(i=>i===2?[2,20,21]:i===3?[3,22,23]:[i])
     .map(
       (i) =>
         (({
