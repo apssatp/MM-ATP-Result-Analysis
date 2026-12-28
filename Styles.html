@@ -851,31 +851,62 @@ tfoot td .pending-link{background:#fff7ed;border-color:#f59e0b}
 #filters select {max-width:min(240px,85vw)}
 
 header {
-  display:grid;
-  grid-template-columns:auto minmax(0,1fr) auto auto;
-  grid-template-areas:"menu identity clock seal" "menu identity actions seal";
-  gap:5px 16px;
+  position:relative;isolation:isolate;display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  grid-template-areas:"menu identity seal" "actions actions actions";
+  grid-template-rows:minmax(114px,auto) auto;
+  padding:0 24px;background:#0a2342;color:white;
+  border:0;gap:0 18px;
+}
+header .horizon {
+  position:absolute;z-index:-2;right:0;top:0;width:min(680px,65%);height:calc(100% - 50px);
+  pointer-events:none;mask-image:linear-gradient(to bottom,transparent,#000 20%);
+}
+header:before {
+  content:"";position:absolute;inset:0 0 50px;z-index:-1;
+  background:linear-gradient(90deg,#0a2342 0%,#0c2b4e 36%,rgba(12,43,78,.95) 48%,rgba(12,43,78,.68) 62%,transparent 74%,transparent 85%,rgba(5,27,54,.83));
+}
+header:after {
+  content:"";position:absolute;inset:auto 0 0;height:49px;z-index:-1;
+  background:#0b2646;border-top:1px solid #ffffff25;
 }
 header > button {grid-area:menu}
-header .identity {grid-area:identity;min-width:0;line-height:1.3}
-.mission-name {display:block;font-size:14px;color:#16569c}
-header .identity strong {display:block;font-size:clamp(16px,1.3vw,21px);margin:3px 0;letter-spacing:-.02em}
-header .identity small {max-height:none;overflow:visible}
-.ap-logo {grid-area:seal;width:66px;height:auto;object-fit:contain;align-self:start}
-#clock {grid-area:clock;justify-self:end}
-#actions {grid-area:actions;justify-self:end}
-@media (max-width:1250px){
-  header {grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"menu identity seal" "actions actions actions";gap:10px}
-  header #clock {display:none}
-  header #actions {justify-self:start}
+header .identity {grid-area:identity;min-width:0;line-height:1.26;padding:16px 0}
+.mission-name {display:flex;align-items:center;gap:10px;font-size:12px;text-transform:uppercase;letter-spacing:.16em;color:#ffd69c}
+.mission-name:before{content:"";width:26px;height:2px;background:#ffc374}
+header .identity strong {display:block;font-size:clamp(19px,1.68vw,29px);margin:6px 0;letter-spacing:-.026em;text-wrap:balance;text-shadow:0 1px 5px #0b274955}
+header .identity small {max-height:none;overflow:visible;color:#d5e5f5;font-size:13px}
+.ap-logo {grid-area:seal;width:80px;height:auto;background:white;padding:5px;border-radius:50%;box-shadow:0 0 0 1px #ffda99,0 0 0 5px #ffffff1c,0 3px 14px #07182755}
+#clock {grid-area:actions;justify-self:start;color:#c7daed;font-variant-numeric:tabular-nums}
+#actions {grid-area:actions;justify-self:end;min-height:50px;gap:7px}
+header button {background:#ffffff0b;color:#f3f8ff;border:1px solid #ffffff38;border-radius:7px}
+header button:hover {background:#ffffff25}
+header button:focus-visible {outline:2px solid #ffcf86;outline-offset:2px}
+header #actions button {min-height:33px;padding:6px 10px;font-size:13px}
+header #actions .primary {background:#eef6ff;color:#102f52;border-color:#eef6ff}
+header #actions .primary:hover {background:#d7e9ff}
+@media(max-width:1200px){
+  header .identity strong {max-width:67%}
+  header .horizon {width:64%}
 }
-@media (max-width:600px){
-  header {padding:10px;column-gap:8px}
-  header > button {padding:7px;align-self:start}
-  .ap-logo {width:48px}
-  .mission-name {font-size:12px}
-  header .identity strong {font-size:15px}
-  header #actions {gap:4px;justify-content:flex-start}
-  header #actions button {padding:6px 8px}
+@media(max-width:740px){
+  header {padding:0 14px;gap:0 12px;grid-template-areas:"menu identity seal" "actions actions actions"}
+  header #clock {display:none}
+  header #actions {width:auto;justify-self:start;gap:5px}
+  header .identity strong {max-width:none;font-size:18px}
+  header .identity small {font-size:12px}
+  header:before {background:linear-gradient(90deg,#0a2342 15%,#0c2b4efa 48%,#092643a8 83%,#09264355)}
+  header .horizon {width:100%;height:95px;top:auto;bottom:50px;mask-image:linear-gradient(transparent,#000 52%)}
+  .ap-logo {width:60px;padding:4px;align-self:start;margin-top:20px}
+  header > button {align-self:start;margin-top:15px;padding:7px}
+}
+@media(max-width:480px){
+  header {padding:0 10px;gap:0 9px}
+  .ap-logo {width:45px;padding:3px}
+  .mission-name {font-size:10px;letter-spacing:.1em;gap:5px}
+  .mission-name:before {width:12px}
+  header .identity strong {font-size:16px}
+  header .identity small {font-size:11px;text-wrap:balance;color:#e6f0fa}
+  header #actions button {padding:6px 7px}
 }
 </style>
