@@ -20,7 +20,7 @@ function savePlot(id) {
   a.click();
 }
 function draw({ id, title, groups: g, metrics: m, type }) {
-  if(type==='starSlide')return drawStarSlide(jobs[id]);
+  if(type==='starChart')return drawStarChart(jobs[id]);
   if(type==='subjectBars')return drawSubjectBars(jobs[id]);
   const el = by('c' + id);
   if (!window.echarts) {
@@ -321,7 +321,7 @@ function drawSubjectBars({id,data,periods,measure}){
 }
 
 function changeBarRound(i,value){if(i===0){if(value===barRound)barRound=barBase;barBase=value;}else{if(value===barBase)barBase=barRound;barRound=value;}}
-function starSlide(){
+function starChart(){
   const source=D.publicOnly?districtSnapshot.totals.filter(x=>x.round&&x.subject&&(!publicSubject||x.subject===publicSubject)):historyRows.filter(x=>x.expected);
   const periods=F.round.length>1?F.round:rounds;
   const selected=source.filter(x=>periods.includes(x.round));
@@ -335,24 +335,30 @@ function starSlide(){
   }
   const id=jobs.length;
   const title='Star ratings by subject and round';
-  jobs.push({id,title,type:'starSlide',items});
-  return '<article class="panel starSlide"><div class="line"><h2>'+title+'</h2>'+
+  jobs.push({id,title,type:'starChart',items});
+  return '<article id="star-chart" class="panel starChart"><div class="line"><h2>'+title+'</h2>'+
     btn('Full screen','full(by("c'+id+'").closest("article"))','maximize','compact')+
     btn('Save PNG','savePlot('+id+')','download','compact')+
-    btn('Download slide','saveStarSlide('+id+')','file-down')+
-    '</div><small>All available rounds · Each bar represents students present for one exam.</small>'+
-    '<div style="overflow-x:auto"><div class="chart" style="min-width:830px;height:'+Math.max(340,items.length*33+94)+'px" id="c'+id+'"></div></div></article>';
+    '</div><small>Each bar shows the share of students present. Select a bar for details.</small>'+
+    '<div style="overflow-x:auto"><div class="chart" style="width:100%;height:'+Math.max(340,items.length*40+108)+'px" id="c'+id+'"></div></div></article>';
 }
-function drawStarSlide({id,items}){
+function drawStarChart({id,items}){
   const el=by('c'+id);
   if(!window.echarts||!items.length){el.textContent='No chart available for this selection.';return}
   const p=plots[id]=echarts.init(el);
   const keys=['shine','raise','bloom'],counts=['high','mid','low'],names=['Shining Stars','Raising Stars','Blooming Stars'];
   const compact=el.clientWidth<1000;
   p.setOption({
+    media:[{query:{maxWidth:660},option:{
+      grid:{top:60,left:92,right:10,bottom:32},
+      legend:{itemWidth:11,itemHeight:10,itemGap:8,textStyle:{fontSize:11},formatter:name=>name.replace(' Stars','')},
+      yAxis:{axisLabel:{margin:5,fontSize:10,formatter:t=>t.replace(' · ','\n').replace('Biological Science','Biol. Science').replace('Physical Science','Phys. Science')}},
+      xAxis:{axisLabel:{fontSize:10}},
+      series:[0,1,2].map(j=>({label:{fontSize:10,formatter:v=>v.value>=17?percent(v.value):''}}))
+    }}],
     animation:false, backgroundColor:'#fff',color:['#00835c','#f5a337','#c53745'],
     grid:{top:48,left:compact?194:234,right:30,bottom:38},
-    legend:{top:8,data:names,textStyle:{color:'#163655',fontSize:14}},
+    legend:{top:8,selectedMode:false,data:names,textStyle:{color:'#163655',fontSize:14}},
     tooltip:{trigger:'axis',renderMode:'richText',confine:true,formatter:entries=>{
       const x=items[entries[0]?.dataIndex];if(!x)return '';
       const s=x.stats;
@@ -381,27 +387,5 @@ function drawStarSlide({id,items}){
     else drill(x.subject+' · '+x.round,x.subset);
   });
   observer.observe(el);
-}
-function saveStarSlide(id){
-  if(!plots[id]||!window.jspdf){alert('Slide export needs the chart and PDF libraries. Reload and retry.');return}
-  const job=jobs[id],pdf=new jspdf.jsPDF({orientation:'landscape',format:[1280,720],unit:'pt'});
-  const canvas=document.createElement('div');
-  canvas.style.cssText='position:fixed;left:-3000px;top:0;width:1200px;height:550px';
-  document.body.appendChild(canvas);
-  const chart=echarts.init(canvas);
-  try{
-    const opts=plots[id].getOption();
-    opts.grid[0].left=234;
-    opts.yAxis[0].axisLabel.fontSize=Math.min(15,Math.floor(410/job.items.length));
-    opts.series.forEach(s=>{s.label.fontSize=Math.min(14,Math.floor(340/job.items.length))});
-    chart.setOption(opts);
-    pdf.setTextColor('#102e51');pdf.setFont('helvetica','bold');pdf.setFontSize(30);
-    pdf.text(job.title,42,48);
-    pdf.setFont('helvetica','normal');pdf.setFontSize(16);
-    pdf.text('Mission March 2027   |   Ananthapuramu District   |   '+(D.publicOnly?'District totals as of '+districtSnapshot.date:'Filtered assessment results'),42,78);
-    pdf.addImage(chart.getDataURL({pixelRatio:2,backgroundColor:'#ffffff'}),'PNG',40,98,1200,550);
-    pdf.setFontSize(15);pdf.text('Each bar shows student counts and shares of attendance for one subject exam. N/A indicates unavailable results.',42,686);
-    pdf.save('Mission-March-Star-Ratings.pdf');
-  }finally{chart.dispose();canvas.remove()}
 }
 </script>

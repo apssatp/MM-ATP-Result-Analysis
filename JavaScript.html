@@ -504,7 +504,7 @@ function matrix() {
   });
   return (
     metricPicker() +
-    starSlide() + subjectBars() +
+    starChart() + subjectBars() +
     table('Subject progress · ' + labels[metric], list, [
       'subject',
       ...rr.map((r, i) => 'r' + i),
@@ -701,7 +701,7 @@ function starBasis(){
 }
 function stars() {
   return (
-    starBasis() + cards('high mid low', true) + starSlide() +
+    starBasis() + cards('high mid low', true) + starChart() +
     grid(
       chart('Star ratings among attendees', [{ ...o, _rows: rows, _name: 'Stars' }], 'shine raise bloom', 'pie'),
       chartBy('subject', 'Subject distribution', 'shine raise bloom', 'stack'),
@@ -894,6 +894,7 @@ function alerts() {
 function overview() {
   return (
     cards('schools enrolled submission attendance').replace('class="cards"', 'class="cards hero"') +
+    starChart() +
     cards('avgPresent avgAbsent coveredExams absence') +
     grid(
       chartBy('subject', 'Star classification by subject', 'shine raise bloom', 'stack'),

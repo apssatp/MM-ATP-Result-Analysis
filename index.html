@@ -818,6 +818,9 @@ td:first-child {
     overflow-wrap: anywhere;
   }
 }
+.starChart{scroll-margin-top:88px}
+.starChart:fullscreen .chart,.starChart.expanded .chart{height:calc(100dvh - 110px)!important;min-height:440px}
+@media(max-width:650px){.starChart{scroll-margin-top:130px}.starChart h2{font-size:15px}.starChart small{font-size:12px}}
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js" crossorigin="anonymous" integrity="sha384-pPi0zxBAoDu6+JXW/C68UZLvBUUtU+7zonhif43rqj7pxsGyqyqzcian2Rj37Rss"></script>
@@ -844,6 +847,7 @@ function initWorkbook(){
     if(!D.publicOnly)return;
     const page={'#not-submitted':13,'#stars':3,'#progress':4}[location.hash]??0;
     go(page);
+    if(location.hash==='#star-chart')requestAnimationFrame(()=>by('star-chart')?.scrollIntoView());
   };
   window.addEventListener('hashchange',openLink);
   openLink();
@@ -916,11 +920,11 @@ function districtDashboard(){
   const breakdown=()=>table('District totals by examination',rows,'round subject '+cols,o);
   let body='';
   switch(moduleId){
-    case 0:body=hero+cards('avgPresent avgAbsent coveredExams absence')+stars()+cards('high mid low above pass')+subjectBars()+breakdown()+cards('submitted outstanding perfect complete');break;
+    case 0:body=hero+starChart()+cards('avgPresent avgAbsent coveredExams absence')+stars()+cards('high mid low above pass')+subjectBars()+breakdown()+cards('submitted outstanding perfect complete');break;
     case 1:body=cards('enrolled avgPresent avgAbsent attendance absence')+grid(chart('Attendance by subject',bySubject,'attendance'),chart('Attendance across rounds',byRound,'attendance','line'))+breakdown();break;
     case 2:body=tools(btn("Not Submitted schools","go(13)","school"))+cards('sent pending submission pendingRate')+grid(chart('Submission by subject',bySubject,'submission'),chart('Submission across rounds',byRound,'submission','line'))+breakdown();break;
-    case 3:body=starBasis()+cards('high mid low')+starSlide()+stars()+breakdown();break;
-    case 4:body=starSlide()+subjectBars()+grid(chart('Attendance by round',byRound,'attendance','line'),chart('Performance by round',byRound,'shine raise bloom','line'))+table('District totals by round',byRound,'round '+cols);break;
+    case 3:body=starBasis()+cards('high mid low')+starChart()+stars()+breakdown();break;
+    case 4:body=starChart()+subjectBars()+grid(chart('Attendance by round',byRound,'attendance','line'),chart('Performance by round',byRound,'shine raise bloom','line'))+table('District totals by round',byRound,'round '+cols);break;
     case 5:body=subjectBars()+stars()+table('District totals by subject',bySubject,'subject '+cols,o);break;
     case 13:body=publicPending(selectScope);break;
     case 17:body=breakdown()+table('District totals by subject',bySubject,'subject '+cols,o)+table('District totals by round',byRound,'round '+cols);break;
@@ -1946,7 +1950,7 @@ function savePlot(id) {
   a.click();
 }
 function draw({ id, title, groups: g, metrics: m, type }) {
-  if(type==='starSlide')return drawStarSlide(jobs[id]);
+  if(type==='starChart')return drawStarChart(jobs[id]);
   if(type==='subjectBars')return drawSubjectBars(jobs[id]);
   const el = by('c' + id);
   if (!window.echarts) {
@@ -2247,7 +2251,7 @@ function drawSubjectBars({id,data,periods,measure}){
 }
 
 function changeBarRound(i,value){if(i===0){if(value===barRound)barRound=barBase;barBase=value;}else{if(value===barBase)barBase=barRound;barRound=value;}}
-function starSlide(){
+function starChart(){
   const source=D.publicOnly?districtSnapshot.totals.filter(x=>x.round&&x.subject&&(!publicSubject||x.subject===publicSubject)):historyRows.filter(x=>x.expected);
   const periods=F.round.length>1?F.round:rounds;
   const selected=source.filter(x=>periods.includes(x.round));
@@ -2261,24 +2265,30 @@ function starSlide(){
   }
   const id=jobs.length;
   const title='Star ratings by subject and round';
-  jobs.push({id,title,type:'starSlide',items});
-  return '<article class="panel starSlide"><div class="line"><h2>'+title+'</h2>'+
+  jobs.push({id,title,type:'starChart',items});
+  return '<article id="star-chart" class="panel starChart"><div class="line"><h2>'+title+'</h2>'+
     btn('Full screen','full(by("c'+id+'").closest("article"))','maximize','compact')+
     btn('Save PNG','savePlot('+id+')','download','compact')+
-    btn('Download slide','saveStarSlide('+id+')','file-down')+
-    '</div><small>All available rounds · Each bar represents students present for one exam.</small>'+
-    '<div style="overflow-x:auto"><div class="chart" style="min-width:830px;height:'+Math.max(340,items.length*33+94)+'px" id="c'+id+'"></div></div></article>';
+    '</div><small>Each bar shows the share of students present. Select a bar for details.</small>'+
+    '<div style="overflow-x:auto"><div class="chart" style="width:100%;height:'+Math.max(340,items.length*40+108)+'px" id="c'+id+'"></div></div></article>';
 }
-function drawStarSlide({id,items}){
+function drawStarChart({id,items}){
   const el=by('c'+id);
   if(!window.echarts||!items.length){el.textContent='No chart available for this selection.';return}
   const p=plots[id]=echarts.init(el);
   const keys=['shine','raise','bloom'],counts=['high','mid','low'],names=['Shining Stars','Raising Stars','Blooming Stars'];
   const compact=el.clientWidth<1000;
   p.setOption({
+    media:[{query:{maxWidth:660},option:{
+      grid:{top:60,left:92,right:10,bottom:32},
+      legend:{itemWidth:11,itemHeight:10,itemGap:8,textStyle:{fontSize:11},formatter:name=>name.replace(' Stars','')},
+      yAxis:{axisLabel:{margin:5,fontSize:10,formatter:t=>t.replace(' · ','\n').replace('Biological Science','Biol. Science').replace('Physical Science','Phys. Science')}},
+      xAxis:{axisLabel:{fontSize:10}},
+      series:[0,1,2].map(j=>({label:{fontSize:10,formatter:v=>v.value>=17?percent(v.value):''}}))
+    }}],
     animation:false, backgroundColor:'#fff',color:['#00835c','#f5a337','#c53745'],
     grid:{top:48,left:compact?194:234,right:30,bottom:38},
-    legend:{top:8,data:names,textStyle:{color:'#163655',fontSize:14}},
+    legend:{top:8,selectedMode:false,data:names,textStyle:{color:'#163655',fontSize:14}},
     tooltip:{trigger:'axis',renderMode:'richText',confine:true,formatter:entries=>{
       const x=items[entries[0]?.dataIndex];if(!x)return '';
       const s=x.stats;
@@ -2307,28 +2317,6 @@ function drawStarSlide({id,items}){
     else drill(x.subject+' · '+x.round,x.subset);
   });
   observer.observe(el);
-}
-function saveStarSlide(id){
-  if(!plots[id]||!window.jspdf){alert('Slide export needs the chart and PDF libraries. Reload and retry.');return}
-  const job=jobs[id],pdf=new jspdf.jsPDF({orientation:'landscape',format:[1280,720],unit:'pt'});
-  const canvas=document.createElement('div');
-  canvas.style.cssText='position:fixed;left:-3000px;top:0;width:1200px;height:550px';
-  document.body.appendChild(canvas);
-  const chart=echarts.init(canvas);
-  try{
-    const opts=plots[id].getOption();
-    opts.grid[0].left=234;
-    opts.yAxis[0].axisLabel.fontSize=Math.min(15,Math.floor(410/job.items.length));
-    opts.series.forEach(s=>{s.label.fontSize=Math.min(14,Math.floor(340/job.items.length))});
-    chart.setOption(opts);
-    pdf.setTextColor('#102e51');pdf.setFont('helvetica','bold');pdf.setFontSize(30);
-    pdf.text(job.title,42,48);
-    pdf.setFont('helvetica','normal');pdf.setFontSize(16);
-    pdf.text('Mission March 2027   |   Ananthapuramu District   |   '+(D.publicOnly?'District totals as of '+districtSnapshot.date:'Filtered assessment results'),42,78);
-    pdf.addImage(chart.getDataURL({pixelRatio:2,backgroundColor:'#ffffff'}),'PNG',40,98,1200,550);
-    pdf.setFontSize(15);pdf.text('Each bar shows student counts and shares of attendance for one subject exam. N/A indicates unavailable results.',42,686);
-    pdf.save('Mission-March-Star-Ratings.pdf');
-  }finally{chart.dispose();canvas.remove()}
 }
 </script>
 
@@ -3000,7 +2988,7 @@ function matrix() {
   });
   return (
     metricPicker() +
-    starSlide() + subjectBars() +
+    starChart() + subjectBars() +
     table('Subject progress · ' + labels[metric], list, [
       'subject',
       ...rr.map((r, i) => 'r' + i),
@@ -3197,7 +3185,7 @@ function starBasis(){
 }
 function stars() {
   return (
-    starBasis() + cards('high mid low', true) + starSlide() +
+    starBasis() + cards('high mid low', true) + starChart() +
     grid(
       chart('Star ratings among attendees', [{ ...o, _rows: rows, _name: 'Stars' }], 'shine raise bloom', 'pie'),
       chartBy('subject', 'Subject distribution', 'shine raise bloom', 'stack'),
@@ -3390,6 +3378,7 @@ function alerts() {
 function overview() {
   return (
     cards('schools enrolled submission attendance').replace('class="cards"', 'class="cards hero"') +
+    starChart() +
     cards('avgPresent avgAbsent coveredExams absence') +
     grid(
       chartBy('subject', 'Star classification by subject', 'shine raise bloom', 'stack'),

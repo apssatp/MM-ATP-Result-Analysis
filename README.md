@@ -22,7 +22,7 @@ Open http://127.0.0.1:8727/ on this PC. If the server is stopped, run `node prev
 7. To update an existing app, replace the relevant files, save, use **Deploy → Manage deployments → Edit → New version → Deploy** and check the same /exec URL. Refresh Data after configuration changes. Each other user may need to refresh or wait five minutes. Keep the prior version for rollback.
 
 ## Star reports and non-submissions
-Star counts are per-exam averages. The app rounds their combined total to the nearest whole average attendance, capped at unique enrolment. It distributes remaining places by largest fractional remainder. Percentages use unrounded attendance. The Star Classification and Round-wise Progress views include a single-slide comparison with a PDF download.
+Star counts are per-exam averages. The app rounds their combined total to the nearest whole average attendance, capped at unique enrolment. It distributes remaining places by largest fractional remainder. Percentages use unrounded attendance. District Overview, Star Classification and Round-wise Progress show the interactive star comparison directly in the web application. Select a bar to inspect an exam or expand the chart to full screen.
 
 Not Submitted Schools opens across rounds. Counts reflect only explicit non-submissions. Choose a round, subject, Mandal or management, or use More filters for school code, school and division. Search and export the filtered school or assessment list. Missing scheduled assessments are listed separately.
 

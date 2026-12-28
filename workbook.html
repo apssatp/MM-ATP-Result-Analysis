@@ -17,6 +17,7 @@ function initWorkbook(){
     if(!D.publicOnly)return;
     const page={'#not-submitted':13,'#stars':3,'#progress':4}[location.hash]??0;
     go(page);
+    if(location.hash==='#star-chart')requestAnimationFrame(()=>by('star-chart')?.scrollIntoView());
   };
   window.addEventListener('hashchange',openLink);
   openLink();
@@ -89,11 +90,11 @@ function districtDashboard(){
   const breakdown=()=>table('District totals by examination',rows,'round subject '+cols,o);
   let body='';
   switch(moduleId){
-    case 0:body=hero+cards('avgPresent avgAbsent coveredExams absence')+stars()+cards('high mid low above pass')+subjectBars()+breakdown()+cards('submitted outstanding perfect complete');break;
+    case 0:body=hero+starChart()+cards('avgPresent avgAbsent coveredExams absence')+stars()+cards('high mid low above pass')+subjectBars()+breakdown()+cards('submitted outstanding perfect complete');break;
     case 1:body=cards('enrolled avgPresent avgAbsent attendance absence')+grid(chart('Attendance by subject',bySubject,'attendance'),chart('Attendance across rounds',byRound,'attendance','line'))+breakdown();break;
     case 2:body=tools(btn("Not Submitted schools","go(13)","school"))+cards('sent pending submission pendingRate')+grid(chart('Submission by subject',bySubject,'submission'),chart('Submission across rounds',byRound,'submission','line'))+breakdown();break;
-    case 3:body=starBasis()+cards('high mid low')+starSlide()+stars()+breakdown();break;
-    case 4:body=starSlide()+subjectBars()+grid(chart('Attendance by round',byRound,'attendance','line'),chart('Performance by round',byRound,'shine raise bloom','line'))+table('District totals by round',byRound,'round '+cols);break;
+    case 3:body=starBasis()+cards('high mid low')+starChart()+stars()+breakdown();break;
+    case 4:body=starChart()+subjectBars()+grid(chart('Attendance by round',byRound,'attendance','line'),chart('Performance by round',byRound,'shine raise bloom','line'))+table('District totals by round',byRound,'round '+cols);break;
     case 5:body=subjectBars()+stars()+table('District totals by subject',bySubject,'subject '+cols,o);break;
     case 13:body=publicPending(selectScope);break;
     case 17:body=breakdown()+table('District totals by subject',bySubject,'subject '+cols,o)+table('District totals by round',byRound,'round '+cols);break;
