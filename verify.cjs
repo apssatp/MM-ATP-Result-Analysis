@@ -63,6 +63,10 @@ for (const x of d.rows) {
     const i = m[0].indexOf(row[30]);
     assert.deepEqual([s.low, s.mid, s.high], row.slice(i, i + 3).map(Number));
     assert.equal(s.reported, s.appeared + s.absent);
+    const present=Number(row[6])-Number(row[29]);
+    for(const [key,offset] of [['shine',2],['raise',1],['bloom',0]]) {
+      assert.equal(s[key],present?100*Number(row[i+offset])/present:null);
+    }
   } else assert.equal(s.absent, null);
 }
 const pair = (r) => r[4] + '/' + r[30];

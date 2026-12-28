@@ -363,7 +363,7 @@ function cards(keys, stars = false) {
           '">' +
           fmt(k, v) +
           '</strong><small>' +
-          (bands[k] ? percent(o[rate]) + (caption ? ' · ' : '') : '') +
+          (bands[k] ? percent(o[rate]) + (['high','mid','low'].includes(k) && o.appeared ? ' of '+num(o.appeared)+' present' : '') + (caption ? ' · ' : '') : '') +
           (caption || '') +
           '</small>' +
           (d != null ? '<small>' + trend(rate, d) + ' vs prior</small>' : '') +
@@ -693,7 +693,7 @@ function stars() {
   return (
     cards('high mid low', true) +
     grid(
-      chart('Share of appearances', [{ ...o, _rows: rows, _name: 'Stars' }], 'shine raise bloom', 'pie'),
+      chart('Star ratings among attendees', [{ ...o, _rows: rows, _name: 'Stars' }], 'shine raise bloom', 'pie'),
       chartBy('subject', 'Subject distribution', 'shine raise bloom', 'stack'),
       chartBy('round', 'Classification trend', 'shine raise bloom', 'line'),
       chartBy('round', 'Shining growth', 'shine', 'area'),
@@ -868,7 +868,7 @@ function overview() {
     grid(
       chartBy('subject', 'Star classification by subject', 'shine raise bloom', 'stack'),
       chart(
-        'Distribution of appearances',
+        'Star ratings among attendees',
         [{ ...o, _name: 'Stars', _rows: rows }],
         'shine raise bloom',
         'pie',

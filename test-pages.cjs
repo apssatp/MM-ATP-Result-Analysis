@@ -13,6 +13,8 @@ await p.waitForSelector('.card');
 assert.equal(await p.locator('#title').innerText(),'District Overview');
 assert.equal(await p.evaluate(()=>o.appeared),49321);
 assert.equal(await p.locator('#start').count(),0);
+assert.equal(await p.locator('.card').filter({hasText:'of 49,321 present'}).count(),3);
+assert.ok(await p.evaluate(()=>districtSnapshot.totals.every(x=>x.appeared===x.reported-x.absent && x.shine===100*x.high/x.appeared && x.raise===100*x.mid/x.appeared && x.bloom===100*x.low/x.appeared)));
 await p.click('.card');await p.waitForSelector('dialog[open] table');await p.keyboard.press('Escape');
 await p.selectOption('select[aria-label=Round]','Round 1');
 assert.equal(await p.evaluate(()=>o.pending),27);

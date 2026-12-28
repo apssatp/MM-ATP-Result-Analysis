@@ -50,7 +50,7 @@ function districtDashboard(){
   o=data.find(x=>x.round===publicRound&&x.subject===publicSubject);
   comp={change:{}};
   const hero=cards('schools enrolled submission attendance').replace('class="cards"','class="cards hero"');
-  const stars=()=>grid(chart('Star classification by subject',bySubject,'shine raise bloom','stack'),chart('Distribution of appearances',[{...o,_name:'Stars'}],'shine raise bloom','pie')).replace('class="grid"','class="grid feature"');
+  const stars=()=>grid(chart('Star classification by subject',bySubject,'shine raise bloom','stack'),chart('Star ratings among attendees',[{...o,_name:'Stars'}],'shine raise bloom','pie')).replace('class="grid"','class="grid feature"');
   const cols='schools enrolled sent expected pending submission '+academic;
   const breakdown=()=>table('District totals by examination',rows,'round subject '+cols,o);
   let body='';

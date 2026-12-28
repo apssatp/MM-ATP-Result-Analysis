@@ -877,7 +877,7 @@ function districtDashboard(){
   o=data.find(x=>x.round===publicRound&&x.subject===publicSubject);
   comp={change:{}};
   const hero=cards('schools enrolled submission attendance').replace('class="cards"','class="cards hero"');
-  const stars=()=>grid(chart('Star classification by subject',bySubject,'shine raise bloom','stack'),chart('Distribution of appearances',[{...o,_name:'Stars'}],'shine raise bloom','pie')).replace('class="grid"','class="grid feature"');
+  const stars=()=>grid(chart('Star classification by subject',bySubject,'shine raise bloom','stack'),chart('Star ratings among attendees',[{...o,_name:'Stars'}],'shine raise bloom','pie')).replace('class="grid"','class="grid feature"');
   const cols='schools enrolled sent expected pending submission '+academic;
   const breakdown=()=>table('District totals by examination',rows,'round subject '+cols,o);
   let body='';
@@ -1915,6 +1915,7 @@ function draw({ id, title, groups: g, metrics: m, type }) {
           keys = pie ? [m[v.dataIndex]] : m;
         return [
           x._name,
+          ...(x.appeared!=null && m.some(k=>['shine','raise','bloom'].includes(k)) ? ['Star ratings based on '+num(x.appeared)+' present'] : []),
           ...keys.map((k) => (labels[k] || k) + '  ' + fmt(k, x[k])),
           ...['high', 'mid', 'low', 'absent', 'appeared']
             .filter((k) => x[k] != null)
@@ -2109,6 +2110,7 @@ function download(id, mode) {
   const meta = [
     title,
     scopeText(),
+    'Star percentages use only those present for each assessment. Absentees are excluded.',
     now() +
       ' · ' +
       (D.confirmed ? 'Scheduled eligible assessments' : 'Among Recorded Assessments') +
@@ -2622,7 +2624,7 @@ function cards(keys, stars = false) {
           '">' +
           fmt(k, v) +
           '</strong><small>' +
-          (bands[k] ? percent(o[rate]) + (caption ? ' · ' : '') : '') +
+          (bands[k] ? percent(o[rate]) + (['high','mid','low'].includes(k) && o.appeared ? ' of '+num(o.appeared)+' present' : '') + (caption ? ' · ' : '') : '') +
           (caption || '') +
           '</small>' +
           (d != null ? '<small>' + trend(rate, d) + ' vs prior</small>' : '') +
@@ -2952,7 +2954,7 @@ function stars() {
   return (
     cards('high mid low', true) +
     grid(
-      chart('Share of appearances', [{ ...o, _rows: rows, _name: 'Stars' }], 'shine raise bloom', 'pie'),
+      chart('Star ratings among attendees', [{ ...o, _rows: rows, _name: 'Stars' }], 'shine raise bloom', 'pie'),
       chartBy('subject', 'Subject distribution', 'shine raise bloom', 'stack'),
       chartBy('round', 'Classification trend', 'shine raise bloom', 'line'),
       chartBy('round', 'Shining growth', 'shine', 'area'),
@@ -3127,7 +3129,7 @@ function overview() {
     grid(
       chartBy('subject', 'Star classification by subject', 'shine raise bloom', 'stack'),
       chart(
-        'Distribution of appearances',
+        'Star ratings among attendees',
         [{ ...o, _name: 'Stars', _rows: rows }],
         'shine raise bloom',
         'pie',

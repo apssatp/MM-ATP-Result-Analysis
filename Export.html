@@ -9,6 +9,7 @@ function download(id, mode) {
   const meta = [
     title,
     scopeText(),
+    'Star percentages use only those present for each assessment. Absentees are excluded.',
     now() +
       ' · ' +
       (D.confirmed ? 'Scheduled eligible assessments' : 'Among Recorded Assessments') +

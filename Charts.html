@@ -54,6 +54,7 @@ function draw({ id, title, groups: g, metrics: m, type }) {
           keys = pie ? [m[v.dataIndex]] : m;
         return [
           x._name,
+          ...(x.appeared!=null && m.some(k=>['shine','raise','bloom'].includes(k)) ? ['Star ratings based on '+num(x.appeared)+' present'] : []),
           ...keys.map((k) => (labels[k] || k) + '  ' + fmt(k, x[k])),
           ...['high', 'mid', 'low', 'absent', 'appeared']
             .filter((k) => x[k] != null)
