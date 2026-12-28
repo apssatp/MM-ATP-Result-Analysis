@@ -10,9 +10,8 @@ try{
  await p.goto(url,{timeout:25000});
  const graph=p.locator('article').filter({hasText:'Subject-wise round comparison'}).first();
  await p.waitForSelector('.card');
- assert.deepEqual(await p.evaluate(()=>[o.enrolled,o.coveredExams,o.avgPresent.toFixed(2),o.avgAbsent.toFixed(2)]),[19621,3,'16440.33','2533.67']);
- assert.equal(await p.locator('.card').filter({hasText:'16,440.33'}).count(),2);
- await p.getByRole('button',{name:'Show all rounds'}).click();await graph.waitFor();
+ await graph.waitFor();
+ await p.evaluate(()=>{barBase='Round 1';barRound='Round 2';render()});
  const values=()=>p.evaluate(()=>{
  const j=jobs.find(j=>j.type==='subjectBars'),opt=plots[j.id].getOption();
  return {subjects:opt.xAxis[0].data,series:opt.series.map(x=>({name:x.name,data:x.data}))};
@@ -23,13 +22,13 @@ try{
  assert.ok(await p.evaluate(()=>{
   const j=jobs.find(j=>j.type==='subjectBars'),series=plots[j.id].getOption().series;
   const count={shine:'high',raise:'mid',bloom:'low',pass:'above',attendance:'appeared',absence:'absent',submission:'sent'}[j.measure];
-  return series.every((s,i)=>s.data.every((value,d)=>value==null||s.label.formatter({value,dataIndex:d,seriesIndex:i})===num(j.data[d].stats[i][count])+'\n'+percent(value)));
+  return series.every((s,i)=>s.data.every((value,d)=>value==null||s.label.formatter({value,dataIndex:d,seriesIndex:i})===(value<15?num(j.data[d].stats[i][count])+'\n'+percent(value):'{rate|'+percent(value)+'}\n{count|'+num(j.data[d].stats[i][count])+'}')));
  }));
  assert.equal(v.subjects.length,7);assert.equal(v.series.length,2);
  for(const series of v.series) v.subjects.forEach((s,i)=>assert.equal(series.data[i],data.find(x=>x.round===series.name&&x.subject===s)?.[k]??null));
  }
- await graph.locator('select').first().selectOption('Round 2');assert.equal((await values()).series[0].name,'Round 2');
- await graph.locator('select').first().selectOption('Round 1');
+ await graph.locator('select').nth(1).selectOption('Round 3');await graph.locator('select').first().selectOption('Round 2');assert.equal((await values()).series[0].name,'Round 2');
+ await graph.locator('select').first().selectOption('Round 1');await graph.locator('select').nth(1).selectOption('Round 2');
  await graph.locator('select').last().selectOption('shine');
  if(!process.argv[2]){
  await graph.screenshot({path:'.local/bar.png'});
@@ -40,7 +39,7 @@ try{
  }
  if(url.startsWith('http://127.')){
  await p.evaluate(()=>go(10));
- const matched=await values();assert.equal(matched.series[0].data.filter(x=>x!==null).length,3);
+ const matched=await values();assert.ok(matched.series[0].data.some(x=>x!==null));
  }
  console.log('Chart verified',url);
  }

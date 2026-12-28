@@ -2602,6 +2602,14 @@ function drawSubjectBars({id,data,periods,measure}){
     const stat=data[v.dataIndex].stats[v.seriesIndex];
     return v.value==null||!stat?'':num(stat[count])+separator+percent(v.value);
   };
+  // Align the percentage above the bar and the headcount just inside its top edge.
+  // Short bars keep both labels outside, including genuine zeroes.
+  function verticalLabel(v){
+    const stat=data[v.dataIndex].stats[v.seriesIndex];
+    if(v.value==null||!stat)return '';
+    if(v.value<15)return valueLabel(v,'\n');
+    return '{rate|'+percent(v.value)+'}\n{count|'+num(stat[count])+'}';
+  }
   const denominator=measure==='submission'?'expected':['attendance','absence'].includes(measure)?'reported':'appeared';
   const p=plots[id]=echarts.init(el);
   p.setOption({
@@ -2620,13 +2628,15 @@ function drawSubjectBars({id,data,periods,measure}){
       }),'Change   '+points(A.diff(x.values[1],x.values[0]))].join('\n');
     }},
     series:periods.map((name,i)=>({name,type:'bar',barMaxWidth:50,barGap:'12%',itemStyle:{borderRadius:[3,3,0,0]},
-      data:data.map(x=>x.values[i]),label:{show:true,position:'top',fontSize:11,lineHeight:14,fontWeight:600,color:'#173452',formatter:v=>valueLabel(v,'\n')},
-      labelLayout:{hideOverlap:true}})),
-    media:[{query:{maxWidth:Math.max(450,data.length*111)},option:{
+      data:data.map(x=>x.values[i]),label:{show:true,position:'top',fontSize:11,lineHeight:14,fontWeight:600,color:'#173452',formatter:verticalLabel,
+        rich:{rate:{color:'#173452',fontSize:11,fontWeight:600,lineHeight:20},
+              count:{color:i?'#fff':'#102e49',fontSize:11,fontWeight:700,lineHeight:22}}},
+      labelLayout:({rect,dataIndex})=>data[dataIndex].values[i]>=15?{x:rect.x+rect.width/2,y:rect.y-20,align:'center',verticalAlign:'top'}:{}})),
+    media:[{query:{maxWidth:Math.max(450,data.length*124)},option:{
       grid:{left:10,right:105,bottom:38,top:14},
       xAxis:{type:'value',data:null,min:0,max:100,interval:50,axisLabel:{rotate:0,fontSize:10,formatter:'{value}%'}},
       yAxis:{type:'category',inverse:true,data:data.map(x=>x.subject),min:null,max:null,interval:null,axisLabel:{interval:0,fontSize:10,formatter:s=>s.replaceAll(' ','\n')}},
-      series:periods.map(()=>({barMaxWidth:22,label:{show:true,position:'right',fontSize:10,formatter:v=>valueLabel(v,' · ')}}))
+      series:periods.map(()=>({barMaxWidth:22,labelLayout:()=>({}),label:{show:true,position:'right',fontSize:10,formatter:v=>valueLabel(v,' · ')}}))
     }}]
   });
   p.on('click',v=>{
