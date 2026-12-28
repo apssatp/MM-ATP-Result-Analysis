@@ -90,7 +90,7 @@ function districtDashboard(){
   const breakdown=()=>table('District totals by examination',rows,'round subject '+cols,o);
   let body='';
   switch(moduleId){
-    case 0:body=hero+starChart()+cards('avgPresent avgAbsent coveredExams absence')+stars()+cards('high mid low above pass')+subjectBars()+breakdown()+cards('submitted outstanding perfect complete');break;
+    case 0:body=hero+starChart()+cards('avgPresent avgAbsent coveredExams absence')+stars()+cards('high mid low above pass')+subjectBars()+breakdown()+cards('submitted outstanding perfect complete')+targets();break;
     case 1:body=cards('enrolled avgPresent avgAbsent attendance absence')+grid(chart('Attendance by subject',bySubject,'attendance'),chart('Attendance across rounds',byRound,'attendance','line'))+breakdown();break;
     case 2:body=tools(btn("Not Submitted schools","go(13)","school"))+cards('sent pending submission pendingRate')+grid(chart('Submission by subject',bySubject,'submission'),chart('Submission across rounds',byRound,'submission','line'))+breakdown();break;
     case 3:body=starBasis()+cards('high mid low')+starChart()+stars()+breakdown();break;

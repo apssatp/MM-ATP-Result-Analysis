@@ -920,7 +920,7 @@ function districtDashboard(){
   const breakdown=()=>table('District totals by examination',rows,'round subject '+cols,o);
   let body='';
   switch(moduleId){
-    case 0:body=hero+starChart()+cards('avgPresent avgAbsent coveredExams absence')+stars()+cards('high mid low above pass')+subjectBars()+breakdown()+cards('submitted outstanding perfect complete');break;
+    case 0:body=hero+starChart()+cards('avgPresent avgAbsent coveredExams absence')+stars()+cards('high mid low above pass')+subjectBars()+breakdown()+cards('submitted outstanding perfect complete')+targets();break;
     case 1:body=cards('enrolled avgPresent avgAbsent attendance absence')+grid(chart('Attendance by subject',bySubject,'attendance'),chart('Attendance across rounds',byRound,'attendance','line'))+breakdown();break;
     case 2:body=tools(btn("Not Submitted schools","go(13)","school"))+cards('sent pending submission pendingRate')+grid(chart('Submission by subject',bySubject,'submission'),chart('Submission across rounds',byRound,'submission','line'))+breakdown();break;
     case 3:body=starBasis()+cards('high mid low')+starChart()+stars()+breakdown();break;
@@ -964,7 +964,7 @@ async function readWorkbook(file){
   // Empty arrays mean unknown coverage. Supply complete lists only.
   eligible: [], // UDISE strings
   schedule: [], // objects with round, subject and date (YYYY-MM-DD)
-  targets: { submission: 100, attendance: 98, absence: 2, shine: 60, bloom: 5, pass: 95 },
+  targets: { submission: 100, attendance: 98, absence: 2, shine: 60, raise: 35, bloom: 5, pass: 95 },
   risk: { criticalAttendance: 85, highAttendance: 95, criticalBloom: 30, highBloom: 15 },
   ranking: { minimumAppeared: 1, minimumCoverage: 100 },
   bands: {
@@ -1215,7 +1215,7 @@ function analytics_(data) {
   const diff = (a, b) => (a == null || b == null ? null : a - b);
   const lower = (k) => ['absence', 'bloom', 'low', 'pendingRate'].includes(k);
   const gap = (v, k) =>
-    v == null || T[k] == null ? null : Math.max(0, (lower(k) ? 1 : -1) * (v - T[k]));
+    v == null || T[k] == null ? null : k==='raise' ? Math.abs(v-T[k]) : Math.max(0, (lower(k) ? 1 : -1) * (v - T[k]));
   function group(rows, keys) {
     const m = new Map();
     for (const x of rows) {
@@ -2098,21 +2098,25 @@ function draw({ id, title, groups: g, metrics: m, type }) {
     }));
     if (type === 'stack' && m.every((k) => pctKeys.includes(k))) option.yAxis.max = 100;
     if (type === 'bullet') {
-      option.xAxis.max = 100;
-      option.series[0].data = g.map((x) => ({
-        value: x.share,
-        itemStyle: { color: colors(x.metricKey) },
+      el.style.height = (g.length * 50 + 72) + 'px';
+      p.resize();
+      option.grid={top:8,left:12,right:64,bottom:43,containLabel:true};
+      option.xAxis={...value,max:100,interval:25,axisLabel:{formatter:'{value}%',fontSize:11}};
+      option.yAxis.axisLabel={interval:0,fontSize:12,color:'#163655'};
+      option.legend.selectedMode=false;
+      option.tooltip.formatter=v=>{
+        const x=g[v.dataIndex];
+        return [x._name, 'Achievement   '+percent(x.share),
+          (x.metricKey==='raise'?'Planning reference   ':'Target   ')+percent(x.target),
+          'Difference   '+points(A.diff(x.share,x.target))].join('\n');
+      };
+      option.series=['share','target'].map((k,i)=>({
+        type:'bar',name:i?'Planning target':'Achievement',
+        barWidth:i?7:15,barGap:'55%',itemStyle:{color:i?'#92a6bf':'#155ec6'},
+        label:{show:true,position:'right',distance:5,fontSize:11,fontWeight:i?400:700,
+          color:i?'#465f7a':'#102e51',formatter:v=>percent(v.value)},
+        data:g.map(x=>({value:x[k],itemStyle:{color:i?'#92a6bf':x.metricKey==='raise'?'#ed8b24':colors(x.metricKey)}}))
       }));
-      option.series[0].showBackground = true;
-      option.series.push({
-        type: 'scatter',
-        name: 'Target',
-        label:{show:true,position:'left',formatter:v=>percent(v.value[0]),color:'#122b49',backgroundColor:'#fff',padding:2},
-        symbol: 'rect',
-        symbolSize: [4, 30],
-        itemStyle: { color: '#0a2344' },
-        data: g.map((x, i) => [x.target, i]),
-      });
     }
     if (scatter) {
       option.xAxis = { ...value, name: 'Attendance', nameLocation: 'middle', nameGap: 28 };
@@ -2879,7 +2883,7 @@ function cards(keys, stars = false) {
               num(comp.change[k]) +
               '<br>Target ' +
               percent(target) +
-              ' · Gap ' +
+              (rate==='raise'?' · Difference ':' · Gap ') +
               points(A.gap(o[rate], rate)) +
               '</small>'
             : '') +
@@ -2892,7 +2896,7 @@ function cards(keys, stars = false) {
 }
 function targets() {
   const g = Object.keys(D.targets).map((k) => ({
-    _name: labels[k],
+    _name: ({shine:'Shining Stars',raise:'Raising Stars',bloom:'Blooming Stars',pass:'10 and above'})[k] || labels[k].replace(' %',''),
     metricKey: k,
     share: o[k],
     target: D.targets[k],
@@ -2900,6 +2904,8 @@ function targets() {
   }));
   return (
     chart('Achievement and planning targets', g, 'share target', 'bullet') +
+    info('Raising Stars · '+percent(o.raise)+' of attendees · Planning reference '+percent(D.targets.raise)+'. The default 35% comes from the 95% target for scores of 10+ minus the 60% Shining target.') +
+    (D.publicOnly ? '' :
     info(
       'Planning estimates using current denominators · Additional attendance ' +
         num(o.needPresent) +
@@ -2907,14 +2913,14 @@ function targets() {
         num(o.needHigh) +
         ' · Blooming reduction ' +
         num(o.needLow),
-    ) +
+    )) +
     settings()
   );
 }
 function settings() {
   return (
     '<details class="panel"><summary>Monitoring targets, alerts and ranking rules</summary><p>Local planning settings for this session. These are not official government targets.</p>' +
-    ['targets', 'risk', 'ranking']
+    (D.publicOnly ? ['targets'] : ['targets', 'risk', 'ranking'])
       .map((n) =>
         tools(
           ...Object.entries(D[n]).map(
@@ -2988,7 +2994,7 @@ function matrix() {
         overall: f(valid.length > 1 ? A.diff(v, valid[0]) : null),
         target: rate ? num(required) : percent(t),
         matrixGap: rate
-          ? num(required == null ? null : Math.max(0, (A.lower(metric) ? 1 : -1) * (v - required)))
+          ? num(required == null ? null : metric==='mid'?Math.abs(v-required):Math.max(0, (A.lower(metric) ? 1 : -1) * (v - required)))
           : points(A.gap(v, metric)),
       };
     });

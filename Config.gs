@@ -5,7 +5,7 @@ const CONFIG = {
   // Empty arrays mean unknown coverage. Supply complete lists only.
   eligible: [], // UDISE strings
   schedule: [], // objects with round, subject and date (YYYY-MM-DD)
-  targets: { submission: 100, attendance: 98, absence: 2, shine: 60, bloom: 5, pass: 95 },
+  targets: { submission: 100, attendance: 98, absence: 2, shine: 60, raise: 35, bloom: 5, pass: 95 },
   risk: { criticalAttendance: 85, highAttendance: 95, criticalBloom: 30, highBloom: 15 },
   ranking: { minimumAppeared: 1, minimumCoverage: 100 },
   bands: {

@@ -162,21 +162,25 @@ function draw({ id, title, groups: g, metrics: m, type }) {
     }));
     if (type === 'stack' && m.every((k) => pctKeys.includes(k))) option.yAxis.max = 100;
     if (type === 'bullet') {
-      option.xAxis.max = 100;
-      option.series[0].data = g.map((x) => ({
-        value: x.share,
-        itemStyle: { color: colors(x.metricKey) },
+      el.style.height = (g.length * 50 + 72) + 'px';
+      p.resize();
+      option.grid={top:8,left:12,right:64,bottom:43,containLabel:true};
+      option.xAxis={...value,max:100,interval:25,axisLabel:{formatter:'{value}%',fontSize:11}};
+      option.yAxis.axisLabel={interval:0,fontSize:12,color:'#163655'};
+      option.legend.selectedMode=false;
+      option.tooltip.formatter=v=>{
+        const x=g[v.dataIndex];
+        return [x._name, 'Achievement   '+percent(x.share),
+          (x.metricKey==='raise'?'Planning reference   ':'Target   ')+percent(x.target),
+          'Difference   '+points(A.diff(x.share,x.target))].join('\n');
+      };
+      option.series=['share','target'].map((k,i)=>({
+        type:'bar',name:i?'Planning target':'Achievement',
+        barWidth:i?7:15,barGap:'55%',itemStyle:{color:i?'#92a6bf':'#155ec6'},
+        label:{show:true,position:'right',distance:5,fontSize:11,fontWeight:i?400:700,
+          color:i?'#465f7a':'#102e51',formatter:v=>percent(v.value)},
+        data:g.map(x=>({value:x[k],itemStyle:{color:i?'#92a6bf':x.metricKey==='raise'?'#ed8b24':colors(x.metricKey)}}))
       }));
-      option.series[0].showBackground = true;
-      option.series.push({
-        type: 'scatter',
-        name: 'Target',
-        label:{show:true,position:'left',formatter:v=>percent(v.value[0]),color:'#122b49',backgroundColor:'#fff',padding:2},
-        symbol: 'rect',
-        symbolSize: [4, 30],
-        itemStyle: { color: '#0a2344' },
-        data: g.map((x, i) => [x.target, i]),
-      });
     }
     if (scatter) {
       option.xAxis = { ...value, name: 'Attendance', nameLocation: 'middle', nameGap: 28 };

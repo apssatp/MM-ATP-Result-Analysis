@@ -389,7 +389,7 @@ function cards(keys, stars = false) {
               num(comp.change[k]) +
               '<br>Target ' +
               percent(target) +
-              ' · Gap ' +
+              (rate==='raise'?' · Difference ':' · Gap ') +
               points(A.gap(o[rate], rate)) +
               '</small>'
             : '') +
@@ -402,7 +402,7 @@ function cards(keys, stars = false) {
 }
 function targets() {
   const g = Object.keys(D.targets).map((k) => ({
-    _name: labels[k],
+    _name: ({shine:'Shining Stars',raise:'Raising Stars',bloom:'Blooming Stars',pass:'10 and above'})[k] || labels[k].replace(' %',''),
     metricKey: k,
     share: o[k],
     target: D.targets[k],
@@ -410,6 +410,8 @@ function targets() {
   }));
   return (
     chart('Achievement and planning targets', g, 'share target', 'bullet') +
+    info('Raising Stars · '+percent(o.raise)+' of attendees · Planning reference '+percent(D.targets.raise)+'. The default 35% comes from the 95% target for scores of 10+ minus the 60% Shining target.') +
+    (D.publicOnly ? '' :
     info(
       'Planning estimates using current denominators · Additional attendance ' +
         num(o.needPresent) +
@@ -417,14 +419,14 @@ function targets() {
         num(o.needHigh) +
         ' · Blooming reduction ' +
         num(o.needLow),
-    ) +
+    )) +
     settings()
   );
 }
 function settings() {
   return (
     '<details class="panel"><summary>Monitoring targets, alerts and ranking rules</summary><p>Local planning settings for this session. These are not official government targets.</p>' +
-    ['targets', 'risk', 'ranking']
+    (D.publicOnly ? ['targets'] : ['targets', 'risk', 'ranking'])
       .map((n) =>
         tools(
           ...Object.entries(D[n]).map(
@@ -498,7 +500,7 @@ function matrix() {
         overall: f(valid.length > 1 ? A.diff(v, valid[0]) : null),
         target: rate ? num(required) : percent(t),
         matrixGap: rate
-          ? num(required == null ? null : Math.max(0, (A.lower(metric) ? 1 : -1) * (v - required)))
+          ? num(required == null ? null : metric==='mid'?Math.abs(v-required):Math.max(0, (A.lower(metric) ? 1 : -1) * (v - required)))
           : points(A.gap(v, metric)),
       };
     });

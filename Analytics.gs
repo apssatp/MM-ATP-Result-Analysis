@@ -11,7 +11,7 @@ function analytics_(data) {
   const diff = (a, b) => (a == null || b == null ? null : a - b);
   const lower = (k) => ['absence', 'bloom', 'low', 'pendingRate'].includes(k);
   const gap = (v, k) =>
-    v == null || T[k] == null ? null : Math.max(0, (lower(k) ? 1 : -1) * (v - T[k]));
+    v == null || T[k] == null ? null : k==='raise' ? Math.abs(v-T[k]) : Math.max(0, (lower(k) ? 1 : -1) * (v - T[k]));
   function group(rows, keys) {
     const m = new Map();
     for (const x of rows) {
