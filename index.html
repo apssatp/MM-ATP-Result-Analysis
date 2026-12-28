@@ -821,6 +821,8 @@ td:first-child {
 .starChart{scroll-margin-top:88px}
 .starChart:fullscreen .chart,.starChart.expanded .chart{height:calc(100dvh - 110px)!important;min-height:440px}
 @media(max-width:650px){.starChart{scroll-margin-top:130px}.starChart h2{font-size:15px}.starChart small{font-size:12px}}
+.comparison-bars{container-type:inline-size}
+@container(max-width:790px){.comparison-bars .chart{min-height:var(--barHeight)}}
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js" crossorigin="anonymous" integrity="sha384-pPi0zxBAoDu6+JXW/C68UZLvBUUtU+7zonhif43rqj7pxsGyqyqzcian2Rj37Rss"></script>
@@ -841,7 +843,7 @@ function initWorkbook(){
   D={...CONFIG,subjectOrder:districtSnapshot.subjectOrder,publicOnly:true,confirmed:false};
   A=analytics_(D);
   rounds=A.unique(districtSnapshot.totals,'round');
-  publicRound=rounds.at(-1);
+  publicRound=['#not-submitted','#progress','#star-chart'].includes(location.hash)?'':rounds.at(-1);
   labels.expected='Recorded';
   const openLink=()=>{
     if(!D.publicOnly)return;
@@ -853,6 +855,7 @@ function initWorkbook(){
   openLink();
 }
 const pendingFilters={mandal:'',management:'',school:''};
+function clearSchoolScope(){for(const key of Object.keys(pendingFilters))pendingFilters[key]='';render()}
 function resetPending(){
   publicRound=publicSubject='';
   for(const key of Object.keys(pendingFilters))pendingFilters[key]='';
@@ -861,10 +864,10 @@ function resetPending(){
 function publicPending(selectScope){
   let list=districtSnapshot.notSubmitted.filter(x=>(!publicRound||publicRound===x.round)&&(!publicSubject||publicSubject===x.subject));
   let controls=selectScope('round',rounds,publicRound,'All rounds')+
-    selectScope('subject',A.unique(districtSnapshot.totals.filter(x=>x.round===publicRound),'subject'),publicSubject,'All subjects');
+    selectScope('subject',A.unique(districtSnapshot.totals.filter(x=>x.round===publicRound||x.subject===publicSubject),'subject'),publicSubject,'All subjects');
   for(const k of Object.keys(pendingFilters)){
     const values=A.unique(list,k);
-    if(!values.includes(pendingFilters[k]))pendingFilters[k]='';
+    if(pendingFilters[k]&&!values.includes(pendingFilters[k]))values.push(pendingFilters[k]);
     controls+=selectScope(k,values,pendingFilters[k],{mandal:'All Mandals',management:'All managements',school:'All schools'}[k]);
     if(pendingFilters[k]){
       F[k]=[pendingFilters[k]];
@@ -885,17 +888,18 @@ function changePublic(key,value){
   else if(key==="subject")publicSubject=value; else pendingFilters[key]=value;
   render();
 }
-function publicDetails(title){
+function publicDetails(title,subset=rows){
   const el=by('detail');
   tables=tables.filter(t=>!t.detail);
   by('dt').textContent=title;
-  by('dv').innerHTML=table('District assessment totals',rows,'round subject schools sent expected submission '+academic,o,true);
+  const total=subset.length===1?subset[0]:subset.length===rows.length?o:null;
+  by('dv').innerHTML=table('District assessment totals',subset,'round subject schools sent expected submission '+academic,total,true);
   paint(tables.at(-1));icons();el.showModal();
 }
 function districtDashboard(){
   const data=districtSnapshot.totals;
   const subjects=A.unique(data.filter(x=>x.round===publicRound),'subject');
-  if(!subjects.includes(publicSubject))publicSubject='';
+  if(publicSubject&&!subjects.includes(publicSubject))subjects.push(publicSubject);
   F=Object.fromEntries(filterKeys.map(k=>[k,[]]));
   F.district=['Ananthapuramu'];
   if(publicRound)F.round=[publicRound];
@@ -910,9 +914,19 @@ function districtDashboard(){
   by('stamp').textContent='Ananthapuramu District · Snapshot from '+new Date(districtSnapshot.date).toLocaleDateString('en-IN',{dateStyle:'long',timeZone:'Asia/Kolkata'});
   const matchSubject=x=>!publicSubject||x.subject===publicSubject;
   const bySubject=data.filter(x=>x.round===publicRound&&x.subject&&matchSubject(x)).sort(A.byExam).map(x=>({...x,_name:x.subject}));
-  const byRound=data.filter(x=>x.round&&x.subject===publicSubject).sort((a,b)=>A.cmp(a.round,b.round)).map(x=>({...x,_name:x.round}));
+  const byRound=data.filter(x=>x.round&&(!publicRound||x.round===publicRound)&&x.subject===publicSubject).sort((a,b)=>A.cmp(a.round,b.round)).map(x=>({...x,_name:x.round}));
   rows=data.filter(x=>x.round&&x.subject&&(!publicRound||x.round===publicRound)&&matchSubject(x)).sort(A.byExam);
   o=data.find(x=>x.round===publicRound&&x.subject===publicSubject);
+  if(moduleId===13||Object.values(pendingFilters).some(Boolean)){
+    const pending=publicPending(selectScope);
+    const explanation=moduleId===13?'':info('This public selection has non-submission records only. Open an authorised workbook for performance data, or clear the school filters to see district results.')+tools(btn('Clear school filters','clearSchoolScope()'));
+    by('view').innerHTML=explanation+pending;
+    tables.forEach(paint);icons();return;
+  }
+  if(!o){
+    by('view').innerHTML=info('No assessment matches this round and subject. Select a different subject or show all rounds.')+tools(btn('Show all rounds','showAllRounds()'));
+    icons();return;
+  }
   comp={change:{}};
   const hero=cards('schools enrolled submission attendance').replace('class="cards"','class="cards hero"');
   const stars=()=>grid(chart('Star classification by subject',bySubject,'shine raise bloom','stack'),chart('Star ratings among attendees',[{...o,_name:'Stars'}],'shine raise bloom','pie')).replace('class="grid"','class="grid feature"');
@@ -926,10 +940,10 @@ function districtDashboard(){
     case 3:body=starBasis()+cards('high mid low')+starChart()+stars()+breakdown();break;
     case 4:body=starChart()+subjectBars()+grid(chart('Attendance by round',byRound,'attendance','line'),chart('Performance by round',byRound,'shine raise bloom','line'))+table('District totals by round',byRound,'round '+cols);break;
     case 5:body=subjectBars()+stars()+table('District totals by subject',bySubject,'subject '+cols,o);break;
-    case 13:body=publicPending(selectScope);break;
+
     case 17:body=breakdown()+table('District totals by subject',bySubject,'subject '+cols,o)+table('District totals by round',byRound,'round '+cols);break;
   }
-  by('view').innerHTML=moduleId===13?body:info('Among Recorded Assessments · '+num(o.valid)+' valid of '+num(o.sent)+' submitted · '+num(o.excluded)+' excluded · '+(rows.length>1?'Student-assessments':'Students'))+body;
+  by('view').innerHTML=info('Among Recorded Assessments · '+num(o.valid)+' valid of '+num(o.sent)+' submitted · '+num(o.excluded)+' excluded · '+(rows.length>1?'Student-assessments':'Students'))+body;
   tables.forEach(paint);icons();jobs.forEach(draw);
 }
 async function readWorkbook(file){
@@ -2035,6 +2049,8 @@ function draw({ id, title, groups: g, metrics: m, type }) {
     axisLabel: { formatter: m.every((k) => pctKeys.includes(k)) ? '{value}%' : '{value}' },
   };
   if (pie) {
+    const pieCounts={shine:'high',raise:'mid',bloom:'low',submission:'sent',pendingRate:'pending'};
+    option.legend.formatter=name=>name.replace(/ %$/,'');
     option.title = {
       text: num(m[0] === 'submission' ? g[0].expected : g[0].starTotal),
       subtext: m[0] === 'submission' ? 'Assessments' : 'Stars per exam',
@@ -2050,7 +2066,12 @@ function draw({ id, title, groups: g, metrics: m, type }) {
         radius: ['48%', '68%'],
         center: ['50%', '44%'],
         stillShowZeroSum: false,
-        label: { show:true, formatter: (v) => percent(v.value) },
+        label: {
+          show:true,position:'outside',distanceToLabelLine:4,
+          formatter:v=>'{amount|'+num(g[0][pieCounts[m[v.dataIndex]]])+'}\n{rate|'+percent(v.value)+'}',
+          rich:{amount:{fontSize:14,fontWeight:700,lineHeight:18,color:'#112b4a'},rate:{fontSize:12,lineHeight:16,color:'#405774'}}
+        },
+        labelLine:{length:10,length2:9},
         data: m.map((k) => ({
           name: labels[k],
           value: g[0][k],
@@ -2058,6 +2079,10 @@ function draw({ id, title, groups: g, metrics: m, type }) {
         })),
       },
     ];
+    option.media=[{query:{maxWidth:390},option:{
+      title:{top:'36%',textStyle:{fontSize:18},subtextStyle:{fontSize:10}},
+      series:[{radius:['42%','59%'],labelLine:{length:6,length2:5},label:{rich:{amount:{fontSize:12},rate:{fontSize:11}}}}]
+    }}];
   } else {
     option.grid = { left: 6, right: 24, top: 26, bottom: g.length > 12 ? 68 : 44, containLabel: true };
     option.xAxis = horizontal ? value : cat;
@@ -2158,6 +2183,10 @@ function draw({ id, title, groups: g, metrics: m, type }) {
   p.setOption(option);
   p.on('click', (v) => {
     const x = g[pie ? 0 : heat ? v.value[1] : v.dataIndex];
+    if(D.publicOnly && x){
+      const subset=rows.filter(r=>(!x.subject||r.subject===x.subject)&&(!x.round||r.round===x.round));
+      return publicDetails(x._name,subset);
+    }
     if (x)
       drill(
         x._name,
@@ -2182,13 +2211,19 @@ async function full(el = document.documentElement) {
   }
 }
 let barMetric = 'shine', barBase = '', barRound = '';
+function showAllRounds(){
+  barBase=barRound='';
+  if(D.publicOnly)changePublic('round','');
+  else {F.round=[];render()}
+}
+function comparisonPrompt(){
+  return tools(info('Select two rounds to compare subjects.'),btn('Show all rounds','showAllRounds()','history'));
+}
 function subjectBars(pairedView = false) {
-  const source = D.publicOnly
-    ? districtSnapshot.totals.filter(x => x.round && x.subject && (!publicSubject || x.subject === publicSubject))
-    : historyRows.filter(x => x.expected);
-  const available = pairedView && F.round.length ? rounds.filter(r => F.round.includes(r)) : rounds;
-  if (available.length < 2) return info('Subject comparison requires two assessment rounds.');
-  const right = pairedView ? current : (available.includes(barRound) ? barRound : F.round.at(-1) || available.at(-1));
+  const source=D.publicOnly?rows:rows.filter(x=>x.expected);
+  const available=A.unique(source,'round');
+  if(available.length<2)return comparisonPrompt();
+  const right=pairedView?current:(available.includes(barRound)?barRound:available.at(-1));
   const left = pairedView ? base : (available.includes(barBase) && barBase !== right ? barBase :
     available[available.indexOf(right)-1] || available.find(r=>r!==right));
   const matched = pairedView && common && barMetric !== 'submission';
@@ -2210,7 +2245,7 @@ function subjectBars(pairedView = false) {
   if(!pairedView){ barBase=left; barRound=right; }
   const controls=pairedView?'':pick('Base round',available,left,'changeBarRound(0,this.value)')+
     pick('Comparison round',available,right,'changeBarRound(1,this.value)');
-  return '<article class="panel"><div class="line"><h2>Subject-wise round comparison</h2>'+
+  return '<article class="panel comparison-bars" style="--barHeight:'+Math.max(320,data.length*62+92)+'px"><div class="line"><h2>Subject-wise round comparison</h2>'+
     btn('Full screen','full(by("c'+id+'").parentElement)','maximize','compact')+
     btn('Save PNG','savePlot('+id+')','download','compact')+'</div>'+
     tools(controls,pick('Measure',fields('shine raise bloom pass attendance absence submission'),barMetric,'barMetric=this.value'))+
@@ -2226,13 +2261,17 @@ function drawSubjectBars({id,data,periods,measure}){
   }
   const seriesColor={shine:'#007d57',raise:'#b55400',bloom:'#bf3047',absence:'#475569',attendance:'#1256a1',submission:'#1256a1',pass:'#077a92'};
   const count={shine:'high',raise:'mid',bloom:'low',pass:'above',attendance:'appeared',absence:'absent',submission:'sent'}[measure];
+  const valueLabel=(v,separator)=>{
+    const stat=data[v.dataIndex].stats[v.seriesIndex];
+    return v.value==null||!stat?'':num(stat[count])+separator+percent(v.value);
+  };
   const denominator=measure==='submission'?'expected':['attendance','absence'].includes(measure)?'reported':'appeared';
   const p=plots[id]=echarts.init(el);
   p.setOption({
     animation:false,
     color:['#9eb6cd',seriesColor[measure]],
     legend:{bottom:0,itemWidth:18,itemHeight:11},
-    grid:{left:8,right:12,top:24,bottom:38,containLabel:true},
+    grid:{left:8,right:12,top:42,bottom:38,containLabel:true},
     xAxis:{type:'category',data:data.map(x=>x.subject),axisLabel:{interval:0,formatter:s=>s.replaceAll(' ','\n'),fontSize:12}},
     yAxis:{type:'value',min:0,max:100,interval:20,axisLabel:{formatter:'{value}%'},splitLine:{lineStyle:{color:'#e6edf5'}}},
     tooltip:{trigger:'axis',renderMode:'richText',confine:true,formatter:items=>{
@@ -2244,17 +2283,19 @@ function drawSubjectBars({id,data,periods,measure}){
       }),'Change   '+points(A.diff(x.values[1],x.values[0]))].join('\n');
     }},
     series:periods.map((name,i)=>({name,type:'bar',barMaxWidth:50,barGap:'12%',itemStyle:{borderRadius:[3,3,0,0]},
-      data:data.map(x=>x.values[i]),label:{show:true,position:'top',fontSize:11,color:'#173452',formatter:v=>percent(v.value)},
+      data:data.map(x=>x.values[i]),label:{show:true,position:'top',fontSize:11,lineHeight:14,fontWeight:600,color:'#173452',formatter:v=>valueLabel(v,'\n')},
       labelLayout:{hideOverlap:true}})),
-    media:[{query:{maxWidth:Math.max(450,data.length*103)},option:{
-      grid:{left:32,right:8,bottom:45,top:56},xAxis:{axisLabel:{rotate:42,fontSize:10,formatter:s=>s.replaceAll(' ','\n')}},
-      series:[{label:{show:true,rotate:90,position:'top',align:'left',verticalAlign:'middle',fontSize:10}},{label:{show:true,rotate:90,position:'top',align:'left',verticalAlign:'middle',fontSize:10}}]
+    media:[{query:{maxWidth:Math.max(450,data.length*111)},option:{
+      grid:{left:10,right:105,bottom:38,top:14},
+      xAxis:{type:'value',data:null,min:0,max:100,interval:50,axisLabel:{rotate:0,fontSize:10,formatter:'{value}%'}},
+      yAxis:{type:'category',inverse:true,data:data.map(x=>x.subject),min:null,max:null,interval:null,axisLabel:{interval:0,fontSize:10,formatter:s=>s.replaceAll(' ','\n')}},
+      series:periods.map(()=>({barMaxWidth:22,label:{show:true,position:'right',fontSize:10,formatter:v=>valueLabel(v,' · ')}}))
     }}]
   });
   p.on('click',v=>{
     const x=data[v.dataIndex],r=periods[v.seriesIndex],subset=x.sets[v.seriesIndex];
     if(D.publicOnly){
-      publicRound=r; publicSubject=x.subject;render();publicDetails(x.subject+' · '+r);
+      publicDetails(x.subject+' · '+r,subset);
     }else drill(x.subject+' · '+r+' · '+labels[measure],subset);
   });
   observer.observe(el);
@@ -2262,8 +2303,8 @@ function drawSubjectBars({id,data,periods,measure}){
 
 function changeBarRound(i,value){if(i===0){if(value===barRound)barRound=barBase;barBase=value;}else{if(value===barBase)barBase=barRound;barRound=value;}}
 function starChart(){
-  const source=D.publicOnly?districtSnapshot.totals.filter(x=>x.round&&x.subject&&(!publicSubject||x.subject===publicSubject)):historyRows.filter(x=>x.expected);
-  const periods=F.round.length>1?F.round:rounds;
+  const source=D.publicOnly?rows:rows.filter(x=>x.expected);
+  const periods=A.unique(source,'round');
   const selected=source.filter(x=>periods.includes(x.round));
   const grouped=A.group(selected,['subject','round']);
   const items=[];
@@ -2323,7 +2364,7 @@ function drawStarChart({id,items}){
   });
   p.on('click',v=>{
     const x=items[v.dataIndex];if(!x?.subset.length)return;
-    if(D.publicOnly){publicSubject=x.subject;publicRound=x.round;render();publicDetails(x.subject+' · '+x.round)}
+    if(D.publicOnly){publicDetails(x.subject+' · '+x.round,x.subset)}
     else drill(x.subject+' · '+x.round,x.subset);
   });
   observer.observe(el);
@@ -2338,7 +2379,8 @@ function download(id, mode) {
     return;
   }
   const title = 'Mission March 2027 — ' + t.title;
-  const meta = [
+  const pendingList=D.publicOnly && (moduleId===13 || Object.values(pendingFilters).some(Boolean));
+  const meta = pendingList ? [title,scopeText(),now()+' · Explicit non-submissions only'] : [
     title,
     scopeText(),
     'Enrolment counts each school once. Present and absent averages use distinct subject exams with valid totals.',
@@ -2361,7 +2403,8 @@ function download(id, mode) {
         ]
       : []),
   ];
-  if(moduleId===13)meta.splice(2,meta.length-2,now()+' · Explicit non-submissions only');
+  if(!D.publicOnly && moduleId===13)meta.splice(2,meta.length-2,now()+' · Explicit non-submissions only');
+  if(t.search)meta.push('Search = '+t.search);
   const cols = t.cols,
     head = cols.map((k) => labels[k] || k),
     total = t.shownTotal;
@@ -2546,7 +2589,8 @@ let D,
   more = false,
   scopeRows = [],
   rows = [],
-  historyRows = [],
+  visibleRounds = [],
+  eligibleCodes = null,
   prior = [],
   o,
   comp,
@@ -2594,7 +2638,7 @@ function load(force = false) {
   }
   readWorkbook(force).then((json) => {
       try {
-        const first = !D || D.publicOnly; if(first) moduleId=0;
+        const first = !D; if(D?.publicOnly){barBase=barRound=quick=""; more=true;}
         D = JSON.parse(json);
         A = analytics_(D);
         rounds = A.unique(
@@ -2640,21 +2684,20 @@ function options(k) {
   const skip = local.includes(k)
     ? [...local.slice(local.indexOf(k)), ...filterKeys.slice(6)]
     : filterKeys.slice(filterKeys.indexOf(k));
-  return A.unique(
-    D.rows.filter((x) => match(x, skip)),
-    k,
-  );
+  const values=A.unique(D.rows.filter(x=>match(x,skip)),k);
+  // Keep an incompatible selection visible so a zero-result filter never silently broadens.
+  for(const v of F[k])if(!values.includes(v))values.push(v);
+  return values;
 }
 function cleanFilters() {
   for (const k of filterKeys) {
-    const a = new Set(options(k));
-    F[k] = F[k].filter((v) => a.has(v));
+    F[k] = [...new Set(F[k])].sort((a,b)=>A.byField(k,a,b));
   }
 }
 function filters(open) {
   by('filters').classList.toggle('more', more);
   by('filters').innerHTML =
-    (more ? filterKeys : fields('mandal management round subject'))
+    (more ? filterKeys : filterKeys.filter(k=>['mandal','management','round','subject'].includes(k)||(F[k].length && !(k==='district' && F[k].join()==='Ananthapuramu'))))
       .map((k) => {
         const a = options(k);
         return (
@@ -2689,7 +2732,8 @@ function filters(open) {
       .join('') +
     btn(more ? 'Less' : 'More filters', 'more=!more;filters()', 'sliders-horizontal') +
     btn('Reset', 'reset()', 'rotate-ccw') +
-    btn('Clear all', 'reset(true)');
+    btn('Clear all', 'reset(true)')+
+    (quick?btn(quick+' ×',"quick='';render()"):'');
   document.querySelectorAll('#filters details').forEach(
     (d) =>
       (d.ontoggle = () => {
@@ -2717,12 +2761,6 @@ function choose(k, i) {
   const search = by('f' + k)?.querySelector('input[type=search]')?.value || '';
   const v = options(k)[i];
   F[k] = v == null ? [] : F[k].includes(v) ? F[k].filter((s) => s !== v) : [...F[k], v];
-  if (moduleId!==13 && ['school', 'code'].includes(k) && F[k].length) {
-    moduleId = 9;
-    F.round = [];
-    if (k === 'school' && F.school.length === 1) F.code = [];
-  }
-  F.subject.sort((a,b)=>A.byField('subject',a,b));
   cleanFilters();
   render(k);
   const input = by('f' + k)?.querySelector('input[type=search]');
@@ -2735,10 +2773,8 @@ function go(i) {
   if (!D) return;
   if (i === 14 && !fields('attendance submission shine bloom improvement pass').includes(metric))
     metric = 'shine';
-  if(i===13){F.round=[];F.status=[];F.star=[];if(D.publicOnly){publicRound=publicSubject='';for(const key of Object.keys(pendingFilters))pendingFilters[key]='';}}
   moduleId = i;
-  quick = '';
-  if(D.publicOnly && i===4)publicRound=''; if ([4, 10, 11].includes(i)) F.round = [];
+
   if (innerWidth <= 950) document.body.classList.remove('toggle');
   window.scrollTo(0, 0);
   render();
@@ -2747,20 +2783,16 @@ function focusGroup(k, x) {
   by('detail').close();
   if (k === 'school') k = 'code';
   F[k] = [x[k]];
-  if (k === 'code') {
-    F.round = [];
-    F.school = [];
-  }
   cleanFilters();
   go({ district: 0, division: 6, mandal: 7, management: 8, code: 9 }[k]);
 }
 function scopeText() {
-  return (
-    filterKeys
+  const parts=filterKeys
       .filter((k) => F[k].length)
       .map((k) => labels[k] + ' = ' + F[k].map((v) => labels[v] || v).join(', '))
-      .join(' · ') || 'All records'
-  );
+      ;
+  if(quick)parts.push('School submission = '+quick);
+  return parts.join(' · ') || 'All records';
 }
 function groups(keys, source = rows, previous = prior, rankBy = 'shine') {
   const standard = source === rows && previous === prior,
@@ -2768,16 +2800,16 @@ function groups(keys, source = rows, previous = prior, rankBy = 'shine') {
   if (standard && cache.has(token)) return cache.get(token);
   const dims = fields(keys),
     prev = A.group(previous, dims),
-    byPair = dims.includes('round') ? A.group(historyRows, dims) : null,
+    byPair = dims.includes('round') ? A.group(source, dims) : null,
     out = [];
   for (const [id, a] of A.group(source, dims)) {
     const x = a[0],
       s = A.stats(a),
       b = prev.get(id) || [];
-    const earlier = dims.includes('round') ? rounds[rounds.indexOf(x.round) - 1] : null;
+    const earlier = dims.includes('round') ? visibleRounds[visibleRounds.indexOf(x.round) - 1] : null;
     const cmp = A.compare(
       earlier ? byPair.get(JSON.stringify(dims.map((k) => (k === 'round' ? earlier : x[k])))) || [] : b,
-      a,
+      standard && !dims.includes('round') && prior.length ? a.filter(y=>y.round===visibleRounds.at(-1)) : a,
       common,
     );
     const item = {
@@ -3027,12 +3059,7 @@ function metricPicker() {
   return tools(select('Performance measure', metrics, metric, 'metric=this.value;render()'));
 }
 function comparison() {
-  const available = F.round.length
-    ? A.unique(
-        rows.filter((x) => x.expected),
-        'round',
-      )
-    : rounds;
+  const available = visibleRounds;
   if (!available.includes(current)) current = available.at(-1) || '';
   if (!available.includes(base)) base = available.filter((x) => x !== current).at(-1) || '';
   const chooseRounds = tools(
@@ -3048,9 +3075,9 @@ function comparison() {
   if (!base || !current || base === current)
     return (
       chooseRounds +
-      info('Select two different rounds. Clear the round or date filter to include more periods.')
+      comparisonPrompt()
     );
-  const selectedRows = F.round.length ? rows : historyRows;
+  const selectedRows = rows;
   const b = selectedRows.filter((x) => x.round === base),
     a = selectedRows.filter((x) => x.round === current),
     c = A.compare(b, a, common);
@@ -3136,13 +3163,13 @@ function examGroups() {
   const all = groups('round subject date');
   const previous = new Map();
   for (const x of all) {
-    const i = rounds.indexOf(x.round);
+    const i = visibleRounds.indexOf(x.round);
     if (i < 1) continue;
-    const p = rounds[i - 1] + x.subject;
+    const p = JSON.stringify([visibleRounds[i - 1],x.subject]);
     if (!previous.has(p))
       previous.set(
         p,
-        historyRows.filter((y) => y.subject === x.subject && y.round === rounds[i - 1]),
+        rows.filter((y) => y.subject === x.subject && y.round === visibleRounds[i - 1]),
       );
     const c = A.compare(previous.get(p), x._rows, common);
     x.prevAtt = c.before.attendance;
@@ -3152,8 +3179,7 @@ function examGroups() {
   A.rank(all, 'attendance');
   return all;
 }
-function submissions() {
-  const choices = [
+const submissionChoices = [
     'All schools',
     '100% submitted',
     'Below 100%',
@@ -3162,18 +3188,19 @@ function submissions() {
     'Missing records',
     'Partially submitted',
   ];
-  const list = groups('code').filter(
-    (x) =>
-      [
-        true,
-        x.submission === 100,
-        x.expected && x.submission < 100,
-        x.submission === 0,
-        x.explicit,
-        x.missing,
-        x.submission > 0 && x.submission < 100,
-      ][Math.max(0, choices.indexOf(quick))],
-  );
+function restrictSchools(input) {
+  eligibleCodes=null;
+  if(!quick)return input;
+  eligibleCodes=new Set();
+  for(const group of A.group(input,['code']).values()){
+    const x=A.stats(group);
+    const ok=[true,x.submission===100,x.expected&&x.submission<100,x.submission===0,x.explicit,x.missing,x.submission>0&&x.submission<100][submissionChoices.indexOf(quick)];
+    if(ok)eligibleCodes.add(group[0].code);
+  }
+  return input.filter(x=>eligibleCodes.has(x.code));
+}
+function submissions() {
+  const list=groups('code');
   const total = { ...o, _name: 'Submission', _rows: rows };
   return (
     tools(btn('Not Submitted schools','go(13)','school')) + cards('sent pending submission pendingRate') +
@@ -3192,7 +3219,7 @@ function submissions() {
       chartBy('round', 'Round trend', 'submission', 'line'),
       chartBy('mandal', 'Pending by Mandal', 'pending', 'heat'),
     ) +
-    tools(select('School submission filter', choices, quick, 'quick=this.value;render()')) +
+    tools(select('School submission filter', submissionChoices, quick||submissionChoices[0], "quick=this.selectedIndex?this.value:'';render()")) +
     table(
       quick || 'School submissions',
       list,
@@ -3237,7 +3264,11 @@ function strengths() {
   );
 }
 function benchmark() {
-  const district = D.rows.filter((x) => match(x, fields('division mandal management school code')));
+  if(!rows.length)return '';
+  if(['division','mandal','school','code'].some(k=>F[k].length)){
+    return table('Filtered performance by Mandal',groups('mandal'),'mandal schools submission '+academic,o);
+  }
+  const district = rows;
   const selectedMandals = A.unique(rows, 'mandal'),
     mandal = district.filter((x) => selectedMandals.includes(x.mandal));
   const ranks = A.rank(groups('mandal', district, []), 'shine');
@@ -3305,7 +3336,7 @@ function profile() {
   const s = groups('code'),
     single = s.length === 1;
   return (
-    tools(btn('Find school by name or UDISE', 'more=true;filters("school")', 'search')) +
+    tools(btn('All rounds','showAllRounds()','history'),btn('Find school by name or UDISE', 'more=true;filters("school")', 'search')) +
     (single
       ? info(
           [
@@ -3581,7 +3612,7 @@ function content() {
         ) +
         table(
           'Data validation',
-          D.issues.filter((x) => match(x)),
+          D.issues.filter((x) => match(x)&&(!eligibleCodes||eligibleCodes.has(x.code))),
           'row ' + identity + ' subject round total reason fix',
         )
       );
@@ -3601,6 +3632,7 @@ function content() {
 }
 function render(open) {
   const navScroll = by('nav').parentElement.scrollTop;
+  if(by('detail').open)by('detail').close();
   observer.disconnect();
   plots.forEach((p) => p.dispose());
   plots = [];
@@ -3623,19 +3655,14 @@ function render(open) {
   by('nav').parentElement.scrollTop = navScroll;
   by('title').textContent = pages[moduleId];
   filters(open);
-  historyRows = D.rows.filter((x) => match(x, ['round']));
-  rows = D.rows.filter((x) => match(x));
-  const selected = A.unique(
-      rows.filter((x) => x.expected),
-      'round',
-    ),
-    last = selected.at(-1),
-    previous = rounds[rounds.indexOf(last) - 1];
-  prior = selected.length === 1 ? historyRows.filter((x) => x.round === previous) : [];
-  o = A.stats(rows);
-  comp = A.compare(prior, rows, common);
-  o.improvement = comp.improvement;
-  allRounds = groups('round', F.round.length > 1 ? rows : historyRows, []);
+  rows=restrictSchools(D.rows.filter(x=>match(x)));
+  visibleRounds=A.unique(rows.filter(x=>x.expected),'round');
+  const last=visibleRounds.at(-1),previous=visibleRounds.at(-2);
+  prior=previous?rows.filter(x=>x.round===previous):[];
+  o=A.stats(rows);
+  comp=A.compare(prior,rows.filter(x=>x.round===last),common);
+  o.improvement=comp.improvement;
+  allRounds=groups('round',rows,[]);
   by('context').textContent =
     (F.round.join(', ') || 'All rounds') + ' · ' + (F.subject.join(', ') || 'All subjects');
   by('stamp').textContent =
@@ -3643,10 +3670,10 @@ function render(open) {
     now(D.time) +
     '   ·   Latest exam ' +
     (A.unique(
-      D.rows.filter((x) => x.status === 'Submitted'),
+      rows.filter((x) => x.status === 'Submitted'),
       'date',
     ).at(-1) || 'N/A') +
-    (filterKeys.some((k) => !['district', 'round', 'subject'].includes(k) && F[k].length)
+    (quick || filterKeys.some((k) => !['round', 'subject'].includes(k) && F[k].length && (k!=='district'||F.district.join()!=='Ananthapuramu'))
       ? '   ·   ' + scopeText()
       : '');
   const coverage =
@@ -3662,7 +3689,7 @@ function render(open) {
     ' excluded · ' +
     (A.group(rows, ['round', 'subject']).size > 1 ? 'Student-assessments' : 'Students');
   by('view').innerHTML =
-    info(coverage) +
+    info(coverage+(previous?' · Changes compare '+previous+' and '+last:'')) +
     (D.hasRoster && !D.confirmed
       ? info('The roster is configured. Missing records cannot be inferred without a schedule.')
       : '') +

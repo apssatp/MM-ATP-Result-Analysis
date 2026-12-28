@@ -6,7 +6,8 @@ function download(id, mode) {
     return;
   }
   const title = 'Mission March 2027 — ' + t.title;
-  const meta = [
+  const pendingList=D.publicOnly && (moduleId===13 || Object.values(pendingFilters).some(Boolean));
+  const meta = pendingList ? [title,scopeText(),now()+' · Explicit non-submissions only'] : [
     title,
     scopeText(),
     'Enrolment counts each school once. Present and absent averages use distinct subject exams with valid totals.',
@@ -29,7 +30,8 @@ function download(id, mode) {
         ]
       : []),
   ];
-  if(moduleId===13)meta.splice(2,meta.length-2,now()+' · Explicit non-submissions only');
+  if(!D.publicOnly && moduleId===13)meta.splice(2,meta.length-2,now()+' · Explicit non-submissions only');
+  if(t.search)meta.push('Search = '+t.search);
   const cols = t.cols,
     head = cols.map((k) => labels[k] || k),
     total = t.shownTotal;

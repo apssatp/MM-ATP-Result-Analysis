@@ -22,10 +22,10 @@ const app=template
   .replace(/  google\.script\.run\s*\.withFailureHandler\(fail\)\s*\.withSuccessHandler\(\(json\) => \{/,'  readWorkbook(force).then((json) => {')
   .replace(/\}\)\s*\.loadDashboard\(force\);/,'}).catch(fail);')
   .replace('Refresh failed. Check spreadsheet access and deployment settings. ','Cannot open workbook. ')
-  .replace('const first = !D;', 'const first = !D || D.publicOnly; if(first) moduleId=0;')
+  .replace('const first = !D;', 'const first = !D; if(D?.publicOnly){barBase=barRound=quick=""; more=true;}')
   .replace("by('nav').innerHTML = pages", "if(D.publicOnly)return districtDashboard(); by('nav').innerHTML = pages")
   .replace("function drill(title, rows) {","function drill(title, rows) { if(D.publicOnly)return publicDetails(title);")
-  .replace("if ([4, 10, 11].includes(i))", "if(D.publicOnly && i===4)publicRound=''; if ([4, 10, 11].includes(i))")
+
   .replace(/\nload\(\);\s*<\/script>/,'\ninitWorkbook();\n</script>')
   .replace('Refreshed ','Workbook opened ');
 if(app.includes('<?!=')||app.includes('google.script.run')||!app.includes('initWorkbook();'))throw Error('Unresolved Apps Script template');

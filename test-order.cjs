@@ -6,6 +6,7 @@ try{
 const p=await b.newPage();p.setDefaultTimeout(7000);
 for(const url of process.argv[2]?[process.argv[2]]:[require('url').pathToFileURL(process.cwd()+'/index.html').href,'http://127.0.0.1:8727/']){
  await p.goto(url,{timeout:30000});await p.waitForSelector('#star-chart canvas');
+ await p.evaluate(()=>showAllRounds());
  assert.deepEqual(await p.evaluate(()=>[...new Set(jobs.find(x=>x.type==='starChart').items.map(x=>x.subject))]),expected);
  assert.deepEqual(await p.evaluate(()=>jobs.find(x=>x.type==='subjectBars').data.map(x=>x.subject)),expected);
  await p.evaluate(()=>{if(D.publicOnly)changePublic('round','Round 1');else{F.round=['Round 1'];render()}go(5)});

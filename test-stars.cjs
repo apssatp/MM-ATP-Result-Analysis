@@ -15,6 +15,8 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  else await p.evaluate(()=>{F.round=['Round 1'];render()});
  assert.deepEqual(await p.evaluate(()=>[o.high,o.mid,o.low,o.starTotal]),[5390,6969,4054,16413]);
  const slide=p.locator('.starChart');
+ assert.equal(await p.evaluate(()=>jobs.find(j=>j.type==='starChart').items.length),7);
+ await p.evaluate(()=>showAllRounds());
  assert.equal(await p.evaluate(()=>jobs.find(j=>j.type==='starChart').items.length),14);
  await slide.locator('button[title="Full screen"]').click();
  await p.waitForFunction(()=>document.fullscreenElement||document.querySelector('.starChart.expanded'));

@@ -99,6 +99,8 @@ function draw({ id, title, groups: g, metrics: m, type }) {
     axisLabel: { formatter: m.every((k) => pctKeys.includes(k)) ? '{value}%' : '{value}' },
   };
   if (pie) {
+    const pieCounts={shine:'high',raise:'mid',bloom:'low',submission:'sent',pendingRate:'pending'};
+    option.legend.formatter=name=>name.replace(/ %$/,'');
     option.title = {
       text: num(m[0] === 'submission' ? g[0].expected : g[0].starTotal),
       subtext: m[0] === 'submission' ? 'Assessments' : 'Stars per exam',
@@ -114,7 +116,12 @@ function draw({ id, title, groups: g, metrics: m, type }) {
         radius: ['48%', '68%'],
         center: ['50%', '44%'],
         stillShowZeroSum: false,
-        label: { show:true, formatter: (v) => percent(v.value) },
+        label: {
+          show:true,position:'outside',distanceToLabelLine:4,
+          formatter:v=>'{amount|'+num(g[0][pieCounts[m[v.dataIndex]]])+'}\n{rate|'+percent(v.value)+'}',
+          rich:{amount:{fontSize:14,fontWeight:700,lineHeight:18,color:'#112b4a'},rate:{fontSize:12,lineHeight:16,color:'#405774'}}
+        },
+        labelLine:{length:10,length2:9},
         data: m.map((k) => ({
           name: labels[k],
           value: g[0][k],
@@ -122,6 +129,10 @@ function draw({ id, title, groups: g, metrics: m, type }) {
         })),
       },
     ];
+    option.media=[{query:{maxWidth:390},option:{
+      title:{top:'36%',textStyle:{fontSize:18},subtextStyle:{fontSize:10}},
+      series:[{radius:['42%','59%'],labelLine:{length:6,length2:5},label:{rich:{amount:{fontSize:12},rate:{fontSize:11}}}}]
+    }}];
   } else {
     option.grid = { left: 6, right: 24, top: 26, bottom: g.length > 12 ? 68 : 44, containLabel: true };
     option.xAxis = horizontal ? value : cat;
@@ -222,6 +233,10 @@ function draw({ id, title, groups: g, metrics: m, type }) {
   p.setOption(option);
   p.on('click', (v) => {
     const x = g[pie ? 0 : heat ? v.value[1] : v.dataIndex];
+    if(D.publicOnly && x){
+      const subset=rows.filter(r=>(!x.subject||r.subject===x.subject)&&(!x.round||r.round===x.round));
+      return publicDetails(x._name,subset);
+    }
     if (x)
       drill(
         x._name,
@@ -246,13 +261,19 @@ async function full(el = document.documentElement) {
   }
 }
 let barMetric = 'shine', barBase = '', barRound = '';
+function showAllRounds(){
+  barBase=barRound='';
+  if(D.publicOnly)changePublic('round','');
+  else {F.round=[];render()}
+}
+function comparisonPrompt(){
+  return tools(info('Select two rounds to compare subjects.'),btn('Show all rounds','showAllRounds()','history'));
+}
 function subjectBars(pairedView = false) {
-  const source = D.publicOnly
-    ? districtSnapshot.totals.filter(x => x.round && x.subject && (!publicSubject || x.subject === publicSubject))
-    : historyRows.filter(x => x.expected);
-  const available = pairedView && F.round.length ? rounds.filter(r => F.round.includes(r)) : rounds;
-  if (available.length < 2) return info('Subject comparison requires two assessment rounds.');
-  const right = pairedView ? current : (available.includes(barRound) ? barRound : F.round.at(-1) || available.at(-1));
+  const source=D.publicOnly?rows:rows.filter(x=>x.expected);
+  const available=A.unique(source,'round');
+  if(available.length<2)return comparisonPrompt();
+  const right=pairedView?current:(available.includes(barRound)?barRound:available.at(-1));
   const left = pairedView ? base : (available.includes(barBase) && barBase !== right ? barBase :
     available[available.indexOf(right)-1] || available.find(r=>r!==right));
   const matched = pairedView && common && barMetric !== 'submission';
@@ -274,7 +295,7 @@ function subjectBars(pairedView = false) {
   if(!pairedView){ barBase=left; barRound=right; }
   const controls=pairedView?'':pick('Base round',available,left,'changeBarRound(0,this.value)')+
     pick('Comparison round',available,right,'changeBarRound(1,this.value)');
-  return '<article class="panel"><div class="line"><h2>Subject-wise round comparison</h2>'+
+  return '<article class="panel comparison-bars" style="--barHeight:'+Math.max(320,data.length*62+92)+'px"><div class="line"><h2>Subject-wise round comparison</h2>'+
     btn('Full screen','full(by("c'+id+'").parentElement)','maximize','compact')+
     btn('Save PNG','savePlot('+id+')','download','compact')+'</div>'+
     tools(controls,pick('Measure',fields('shine raise bloom pass attendance absence submission'),barMetric,'barMetric=this.value'))+
@@ -290,13 +311,17 @@ function drawSubjectBars({id,data,periods,measure}){
   }
   const seriesColor={shine:'#007d57',raise:'#b55400',bloom:'#bf3047',absence:'#475569',attendance:'#1256a1',submission:'#1256a1',pass:'#077a92'};
   const count={shine:'high',raise:'mid',bloom:'low',pass:'above',attendance:'appeared',absence:'absent',submission:'sent'}[measure];
+  const valueLabel=(v,separator)=>{
+    const stat=data[v.dataIndex].stats[v.seriesIndex];
+    return v.value==null||!stat?'':num(stat[count])+separator+percent(v.value);
+  };
   const denominator=measure==='submission'?'expected':['attendance','absence'].includes(measure)?'reported':'appeared';
   const p=plots[id]=echarts.init(el);
   p.setOption({
     animation:false,
     color:['#9eb6cd',seriesColor[measure]],
     legend:{bottom:0,itemWidth:18,itemHeight:11},
-    grid:{left:8,right:12,top:24,bottom:38,containLabel:true},
+    grid:{left:8,right:12,top:42,bottom:38,containLabel:true},
     xAxis:{type:'category',data:data.map(x=>x.subject),axisLabel:{interval:0,formatter:s=>s.replaceAll(' ','\n'),fontSize:12}},
     yAxis:{type:'value',min:0,max:100,interval:20,axisLabel:{formatter:'{value}%'},splitLine:{lineStyle:{color:'#e6edf5'}}},
     tooltip:{trigger:'axis',renderMode:'richText',confine:true,formatter:items=>{
@@ -308,17 +333,19 @@ function drawSubjectBars({id,data,periods,measure}){
       }),'Change   '+points(A.diff(x.values[1],x.values[0]))].join('\n');
     }},
     series:periods.map((name,i)=>({name,type:'bar',barMaxWidth:50,barGap:'12%',itemStyle:{borderRadius:[3,3,0,0]},
-      data:data.map(x=>x.values[i]),label:{show:true,position:'top',fontSize:11,color:'#173452',formatter:v=>percent(v.value)},
+      data:data.map(x=>x.values[i]),label:{show:true,position:'top',fontSize:11,lineHeight:14,fontWeight:600,color:'#173452',formatter:v=>valueLabel(v,'\n')},
       labelLayout:{hideOverlap:true}})),
-    media:[{query:{maxWidth:Math.max(450,data.length*103)},option:{
-      grid:{left:32,right:8,bottom:45,top:56},xAxis:{axisLabel:{rotate:42,fontSize:10,formatter:s=>s.replaceAll(' ','\n')}},
-      series:[{label:{show:true,rotate:90,position:'top',align:'left',verticalAlign:'middle',fontSize:10}},{label:{show:true,rotate:90,position:'top',align:'left',verticalAlign:'middle',fontSize:10}}]
+    media:[{query:{maxWidth:Math.max(450,data.length*111)},option:{
+      grid:{left:10,right:105,bottom:38,top:14},
+      xAxis:{type:'value',data:null,min:0,max:100,interval:50,axisLabel:{rotate:0,fontSize:10,formatter:'{value}%'}},
+      yAxis:{type:'category',inverse:true,data:data.map(x=>x.subject),min:null,max:null,interval:null,axisLabel:{interval:0,fontSize:10,formatter:s=>s.replaceAll(' ','\n')}},
+      series:periods.map(()=>({barMaxWidth:22,label:{show:true,position:'right',fontSize:10,formatter:v=>valueLabel(v,' · ')}}))
     }}]
   });
   p.on('click',v=>{
     const x=data[v.dataIndex],r=periods[v.seriesIndex],subset=x.sets[v.seriesIndex];
     if(D.publicOnly){
-      publicRound=r; publicSubject=x.subject;render();publicDetails(x.subject+' · '+r);
+      publicDetails(x.subject+' · '+r,subset);
     }else drill(x.subject+' · '+r+' · '+labels[measure],subset);
   });
   observer.observe(el);
@@ -326,8 +353,8 @@ function drawSubjectBars({id,data,periods,measure}){
 
 function changeBarRound(i,value){if(i===0){if(value===barRound)barRound=barBase;barBase=value;}else{if(value===barBase)barBase=barRound;barRound=value;}}
 function starChart(){
-  const source=D.publicOnly?districtSnapshot.totals.filter(x=>x.round&&x.subject&&(!publicSubject||x.subject===publicSubject)):historyRows.filter(x=>x.expected);
-  const periods=F.round.length>1?F.round:rounds;
+  const source=D.publicOnly?rows:rows.filter(x=>x.expected);
+  const periods=A.unique(source,'round');
   const selected=source.filter(x=>periods.includes(x.round));
   const grouped=A.group(selected,['subject','round']);
   const items=[];
@@ -387,7 +414,7 @@ function drawStarChart({id,items}){
   });
   p.on('click',v=>{
     const x=items[v.dataIndex];if(!x?.subset.length)return;
-    if(D.publicOnly){publicSubject=x.subject;publicRound=x.round;render();publicDetails(x.subject+' · '+x.round)}
+    if(D.publicOnly){publicDetails(x.subject+' · '+x.round,x.subset)}
     else drill(x.subject+' · '+x.round,x.subset);
   });
   observer.observe(el);

@@ -7,6 +7,8 @@ const errors=[];p.on('pageerror',e=>errors.push(e.message));
 await p.goto('http://127.0.0.1:8727/');
 await p.waitForSelector('.card');
 await p.getByRole('button',{name:'Not Submitted Schools',exact:true}).click();
+assert.equal(await p.evaluate(()=>tables[0].list.length),0);
+await p.getByText('All rounds and subjects',{exact:true}).click();
 assert.deepEqual(await p.evaluate(()=>tables.slice(0,2).map(t=>t.list.length)),[19,27]);
 for(const [subject,n] of [['Hindi',12],['Telugu',15]]){
  await p.evaluate(subject=>{F.subject=[subject];render()},subject);

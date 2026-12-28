@@ -11,7 +11,7 @@ function initWorkbook(){
   D={...CONFIG,subjectOrder:districtSnapshot.subjectOrder,publicOnly:true,confirmed:false};
   A=analytics_(D);
   rounds=A.unique(districtSnapshot.totals,'round');
-  publicRound=rounds.at(-1);
+  publicRound=['#not-submitted','#progress','#star-chart'].includes(location.hash)?'':rounds.at(-1);
   labels.expected='Recorded';
   const openLink=()=>{
     if(!D.publicOnly)return;
@@ -23,6 +23,7 @@ function initWorkbook(){
   openLink();
 }
 const pendingFilters={mandal:'',management:'',school:''};
+function clearSchoolScope(){for(const key of Object.keys(pendingFilters))pendingFilters[key]='';render()}
 function resetPending(){
   publicRound=publicSubject='';
   for(const key of Object.keys(pendingFilters))pendingFilters[key]='';
@@ -31,10 +32,10 @@ function resetPending(){
 function publicPending(selectScope){
   let list=districtSnapshot.notSubmitted.filter(x=>(!publicRound||publicRound===x.round)&&(!publicSubject||publicSubject===x.subject));
   let controls=selectScope('round',rounds,publicRound,'All rounds')+
-    selectScope('subject',A.unique(districtSnapshot.totals.filter(x=>x.round===publicRound),'subject'),publicSubject,'All subjects');
+    selectScope('subject',A.unique(districtSnapshot.totals.filter(x=>x.round===publicRound||x.subject===publicSubject),'subject'),publicSubject,'All subjects');
   for(const k of Object.keys(pendingFilters)){
     const values=A.unique(list,k);
-    if(!values.includes(pendingFilters[k]))pendingFilters[k]='';
+    if(pendingFilters[k]&&!values.includes(pendingFilters[k]))values.push(pendingFilters[k]);
     controls+=selectScope(k,values,pendingFilters[k],{mandal:'All Mandals',management:'All managements',school:'All schools'}[k]);
     if(pendingFilters[k]){
       F[k]=[pendingFilters[k]];
@@ -55,17 +56,18 @@ function changePublic(key,value){
   else if(key==="subject")publicSubject=value; else pendingFilters[key]=value;
   render();
 }
-function publicDetails(title){
+function publicDetails(title,subset=rows){
   const el=by('detail');
   tables=tables.filter(t=>!t.detail);
   by('dt').textContent=title;
-  by('dv').innerHTML=table('District assessment totals',rows,'round subject schools sent expected submission '+academic,o,true);
+  const total=subset.length===1?subset[0]:subset.length===rows.length?o:null;
+  by('dv').innerHTML=table('District assessment totals',subset,'round subject schools sent expected submission '+academic,total,true);
   paint(tables.at(-1));icons();el.showModal();
 }
 function districtDashboard(){
   const data=districtSnapshot.totals;
   const subjects=A.unique(data.filter(x=>x.round===publicRound),'subject');
-  if(!subjects.includes(publicSubject))publicSubject='';
+  if(publicSubject&&!subjects.includes(publicSubject))subjects.push(publicSubject);
   F=Object.fromEntries(filterKeys.map(k=>[k,[]]));
   F.district=['Ananthapuramu'];
   if(publicRound)F.round=[publicRound];
@@ -80,9 +82,19 @@ function districtDashboard(){
   by('stamp').textContent='Ananthapuramu District · Snapshot from '+new Date(districtSnapshot.date).toLocaleDateString('en-IN',{dateStyle:'long',timeZone:'Asia/Kolkata'});
   const matchSubject=x=>!publicSubject||x.subject===publicSubject;
   const bySubject=data.filter(x=>x.round===publicRound&&x.subject&&matchSubject(x)).sort(A.byExam).map(x=>({...x,_name:x.subject}));
-  const byRound=data.filter(x=>x.round&&x.subject===publicSubject).sort((a,b)=>A.cmp(a.round,b.round)).map(x=>({...x,_name:x.round}));
+  const byRound=data.filter(x=>x.round&&(!publicRound||x.round===publicRound)&&x.subject===publicSubject).sort((a,b)=>A.cmp(a.round,b.round)).map(x=>({...x,_name:x.round}));
   rows=data.filter(x=>x.round&&x.subject&&(!publicRound||x.round===publicRound)&&matchSubject(x)).sort(A.byExam);
   o=data.find(x=>x.round===publicRound&&x.subject===publicSubject);
+  if(moduleId===13||Object.values(pendingFilters).some(Boolean)){
+    const pending=publicPending(selectScope);
+    const explanation=moduleId===13?'':info('This public selection has non-submission records only. Open an authorised workbook for performance data, or clear the school filters to see district results.')+tools(btn('Clear school filters','clearSchoolScope()'));
+    by('view').innerHTML=explanation+pending;
+    tables.forEach(paint);icons();return;
+  }
+  if(!o){
+    by('view').innerHTML=info('No assessment matches this round and subject. Select a different subject or show all rounds.')+tools(btn('Show all rounds','showAllRounds()'));
+    icons();return;
+  }
   comp={change:{}};
   const hero=cards('schools enrolled submission attendance').replace('class="cards"','class="cards hero"');
   const stars=()=>grid(chart('Star classification by subject',bySubject,'shine raise bloom','stack'),chart('Star ratings among attendees',[{...o,_name:'Stars'}],'shine raise bloom','pie')).replace('class="grid"','class="grid feature"');
@@ -96,10 +108,10 @@ function districtDashboard(){
     case 3:body=starBasis()+cards('high mid low')+starChart()+stars()+breakdown();break;
     case 4:body=starChart()+subjectBars()+grid(chart('Attendance by round',byRound,'attendance','line'),chart('Performance by round',byRound,'shine raise bloom','line'))+table('District totals by round',byRound,'round '+cols);break;
     case 5:body=subjectBars()+stars()+table('District totals by subject',bySubject,'subject '+cols,o);break;
-    case 13:body=publicPending(selectScope);break;
+
     case 17:body=breakdown()+table('District totals by subject',bySubject,'subject '+cols,o)+table('District totals by round',byRound,'round '+cols);break;
   }
-  by('view').innerHTML=moduleId===13?body:info('Among Recorded Assessments · '+num(o.valid)+' valid of '+num(o.sent)+' submitted · '+num(o.excluded)+' excluded · '+(rows.length>1?'Student-assessments':'Students'))+body;
+  by('view').innerHTML=info('Among Recorded Assessments · '+num(o.valid)+' valid of '+num(o.sent)+' submitted · '+num(o.excluded)+' excluded · '+(rows.length>1?'Student-assessments':'Students'))+body;
   tables.forEach(paint);icons();jobs.forEach(draw);
 }
 async function readWorkbook(file){

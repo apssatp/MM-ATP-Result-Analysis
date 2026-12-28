@@ -22,6 +22,8 @@ await p.selectOption('select[aria-label=Subject]','English');
 assert.equal(await p.evaluate(()=>o.sent),413);
 for(const i of [1,2,3,4,5,17,0])await p.evaluate(i=>go(i),i);
 await p.evaluate(()=>go(13));
+assert.equal(await p.evaluate(()=>tables[0].list.length),0);
+await p.getByRole('button',{name:'Clear filters'}).click();
 assert.deepEqual(await p.evaluate(()=>tables.map(x=>x.list.length)),[19,27]);
 assert.ok(await p.evaluate(()=>districtSnapshot.notSubmitted.every(x=>Object.keys(x).sort().join(',')==='management,mandal,round,school,subject')));
 await p.selectOption('select[aria-label=Subject]','Hindi');
