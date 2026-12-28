@@ -1,0 +1,161 @@
+<script>
+function download(id, mode) {
+  const t = tables[id];
+  if (!t || !t.list.length) {
+    by('notice').textContent = 'No report rows available.';
+    return;
+  }
+  const title = 'Mission March 2027 — ' + t.title;
+  const meta = [
+    title,
+    scopeText(),
+    now() +
+      ' · ' +
+      (D.confirmed ? 'Scheduled eligible assessments' : 'Among Recorded Assessments') +
+      ' · ' +
+      o.valid +
+      ' valid student assessment records · ' +
+      o.excluded +
+      ' excluded',
+    ...([10, 11].includes(moduleId)
+      ? [
+          base +
+            ' → ' +
+            current +
+            ' · ' +
+            (common ? 'Common schools and subjects' : 'All submitted schools'),
+        ]
+      : []),
+  ];
+  const cols = t.cols,
+    head = cols.map((k) => labels[k] || k),
+    total = t.shownTotal;
+  const body = t.list.map((x) => cols.map((k) => fmt(k, x[k])));
+  if (total) body.push(cols.map((k, j) => (!j ? 'Total' : total[k] == null ? '' : fmt(k, total[k]))));
+  const file = t.title.replace(/[^a-z0-9 -]/gi, '_');
+  const data = [...meta.map((v) => [v]), head, ...body];
+  if (mode === 1) {
+    const csv = data
+      .map((a) =>
+        a
+          .map(
+            (v) =>
+              '"' +
+              String(v)
+                .replace(/^[\s]*[=+@-]/, (s) => "'" + s)
+                .replace(/"/g, '""') +
+              '"',
+          )
+          .join(','),
+      )
+      .join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = file + '.csv';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    return;
+  }
+  if (mode === 0 && window.XLSX) {
+    const book = XLSX.utils.book_new();
+    const sheet = XLSX.utils.aoa_to_sheet(data);
+    sheet['!cols'] = cols.map((k) => ({
+      wch:
+        k === 'note'
+          ? 112
+          : Math.max(
+              18,
+              (labels[k] || k).length + 4,
+              ['school', 'reason', 'action', 'management'].includes(k) ? 45 : 0,
+            ),
+    }));
+    sheet['!merges'] =
+      cols.length > 1 ? meta.map((v, r) => ({ s: { r, c: 0 }, e: { r, c: cols.length - 1 } })) : [];
+    data.forEach((a, r) =>
+      a.forEach((v, c) => {
+        const cell = sheet[XLSX.utils.encode_cell({ r, c })],
+          heading = r === meta.length || r === 0,
+          k = cols[c],
+          val = t.list[r - meta.length - 1]?.[k] ?? (r === data.length - 1 && total ? total[k] : null);
+        if (r > meta.length && typeof val === 'number' && v !== 'Total') {
+          cell.v = pctKeys.includes(k) ? val / 100 : val;
+          cell.t = 'n';
+          cell.z = pctKeys.includes(k) ? '0.00%' : ppKeys.includes(k) ? '0.00" pp"' : '#,##0';
+        }
+        cell.s = {
+          font: {
+            bold: heading || (!!total && r === data.length - 1),
+            color: { rgb: heading ? 'FFFFFF' : colors(k).slice(1) },
+          },
+          fill: { fgColor: { rgb: heading ? '102F53' : r % 2 ? 'F0F5FB' : 'FFFFFF' } },
+          alignment: { wrapText: true, vertical: 'center' },
+        };
+      }),
+    );
+    XLSX.utils.book_append_sheet(book, sheet, 'Report');
+    XLSX.writeFile(book, file + '.xlsx');
+    return;
+  }
+  if (mode === 0) {
+    alert('Excel library unavailable. Use CSV or retry.');
+    return;
+  }
+  const review = t.cols[0] === 'note',
+    unicode = /[\u0c00-\u0c7f]/.test(JSON.stringify(data));
+  if (mode === 2 && !unicode && window.jspdf) {
+    const pdf = new jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    if (pdf.autoTable) {
+      pdf.setFontSize(10);
+      const lines = meta.flatMap((x) => pdf.splitTextToSize(x, 270));
+      pdf.text(lines, 10, 10);
+      pdf.autoTable({
+        head: [head],
+        body,
+        startY: 14 + lines.length * 4.5,
+        margin: 10,
+        styles: { fontSize: review ? 11 : 8, cellPadding: 1.4, minCellWidth: review ? 0 : 19 },
+        headStyles: { fillColor: [13, 43, 77] },
+        horizontalPageBreak: true,
+        horizontalPageBreakRepeat: 0,
+        showHead: 'everyPage',
+        didParseCell: (e) => {
+          if (e.section === 'body') e.cell.styles.textColor = colors(cols[e.column.index]);
+        },
+      });
+      pdf.save(file + '.pdf');
+      return;
+    }
+  }
+  if (mode === 2) alert('Use Save as PDF in the print dialog to preserve Telugu text and fonts.');
+  const chunks = [];
+  for (let i = 1; i < cols.length; i += 10)
+    chunks.push([0, ...cols.slice(i, i + 10).map((_, j) => i + j)]);
+  const content = review
+    ? '<pre>' + esc(body.map((x) => x[0]).join('\n\n')) + '</pre>'
+    : chunks
+        .map(
+          (a, i) =>
+            '<div style="break-before:' +
+            (i ? 'page' : 'auto') +
+            '"><h2>' +
+            esc(title) +
+            '</h2><table><thead><tr>' +
+            a.map((j) => '<th>' + esc(head[j]) + '</th>').join('') +
+            '</tr></thead><tbody>' +
+            body
+              .map(
+                (r) =>
+                  '<tr>' +
+                  a
+                    .map((j) => '<td style="color:' + colors(cols[j]) + '">' + esc(r[j]) + '</td>')
+                    .join('') +
+                  '</tr>',
+              )
+              .join('') +
+            '</tbody></table></div>',
+        )
+        .join('');
+  by('print').innerHTML = meta.map((x) => '<p>' + esc(x) + '</p>').join('') + content;
+  document.fonts.ready.then(() => window.print());
+}
+</script>

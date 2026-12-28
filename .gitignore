@@ -1,0 +1,11 @@
+.local/
+node_modules/
+.taste-skill/
+*.zip
+
+*.xlsx
+*.xls
+*.csv
+*.pdf
+.env*
+.clasp.json

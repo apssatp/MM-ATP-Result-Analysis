@@ -1,0 +1,331 @@
+<script>
+const labels = {
+  district: 'District',
+  division: 'Division',
+  mandal: 'Mandal',
+  school: 'School',
+  code: 'UDISE code',
+  management: 'Management',
+  round: 'Round',
+  subject: 'Subject',
+  date: 'Exam date',
+  status: 'Submission status',
+  scope: 'Eligibility',
+  star: 'Star classification',
+  schools: 'Schools',
+  eligible: 'Eligible schools',
+  mandals: 'Mandals',
+  enrolled: 'Unique enrolment',
+  exams: 'Exams conducted',
+  submitted: 'Schools submitted',
+  outstanding: 'Schools pending',
+  complete: '100% submission',
+  perfect: '100% attendance',
+  total: 'Enrolment',
+  reported: 'Reported enrolment',
+  appeared: 'Appeared',
+  absent: 'Absent',
+  attendance: 'Attendance %',
+  absence: 'Absenteeism %',
+  high: 'Shining Stars',
+  mid: 'Raising Stars',
+  low: 'Blooming Stars',
+  above: '10 and above',
+  shine: 'Shining %',
+  raise: 'Raising %',
+  bloom: 'Blooming %',
+  pass: '10 and above %',
+  submission: 'Submission %',
+  pendingRate: 'Pending %',
+  expected: 'Expected',
+  sent: 'Submitted',
+  pending: 'Pending',
+  explicit: 'Not Submitted',
+  missing: 'Missing',
+  valid: 'Valid assessments',
+  excluded: 'Excluded totals',
+  rank: 'Rank',
+  serial: 'S.No.',
+  gap: 'Shining gap (pp)',
+  needHigh: 'Extra Shining',
+  needLow: 'Fewer Blooming',
+  needPresent: 'Additional attendance',
+  prev: 'Prior Shining %',
+  prevAtt: 'Prior attendance %',
+  delta: 'Shining change (pp)',
+  attDelta: 'Attendance change (pp)',
+  improvement: '10+ change (pp)',
+  reduction: 'Blooming reduction (pp)',
+  subDelta: 'Submission change (pp)',
+  matched: 'Matched schools',
+  pairs: 'Matched assessments',
+  priority: 'Priority',
+  reason: 'Reason',
+  action: 'Suggested action',
+  officer: 'Responsible officer',
+  row: 'Master row',
+  fix: 'Suggested correction',
+  metric: 'Indicator',
+  target: 'Target',
+  latest: 'Latest',
+  overall: 'Overall change',
+  change: 'Previous change',
+  base: 'Base',
+  current: 'Comparison',
+  note: 'Review note',
+  quality: 'Academic totals',
+  count: 'Count',
+  share: 'Share %',
+};
+const pctKeys =
+  'attendance absence shine raise bloom pass submission pendingRate prev prevAtt share base current'.split(
+    ' ',
+  );
+const ppKeys = 'gap delta attDelta improvement reduction subDelta'.split(' ');
+const palette = {
+  high: '#00845e',
+  mid: '#be5900',
+  low: '#ce343e',
+  absent: '#64748b',
+  appeared: '#1969ce',
+  submission: '#155ec6',
+  pending: '#da790a',
+  pass: '#077a92',
+  improvement: '#087789',
+};
+Object.assign(palette, {
+  shine: palette.high,
+  raise: palette.mid,
+  bloom: palette.low,
+  absence: palette.absent,
+  attendance: palette.appeared,
+});
+const colors = (k) => palette[k] || '#193653';
+const by = (id) => document.getElementById(id);
+const esc = (s) =>
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+const num = (n) => (n == null || !Number.isFinite(n) ? 'N/A' : n.toLocaleString('en-IN'));
+const percent = (n) => (n == null || !Number.isFinite(n) ? 'N/A' : n.toFixed(2) + '%');
+const points = (n) => (n == null ? 'N/A' : (n > 0 ? '+' : '') + n.toFixed(2) + ' pp');
+const fmt = (k, v) =>
+  v == null || v === ''
+    ? 'N/A'
+    : typeof v !== 'number'
+      ? String(v)
+      : pctKeys.includes(k)
+        ? percent(v)
+        : ppKeys.includes(k)
+          ? points(v)
+          : num(v);
+const icon = (n) => '<i data-lucide="' + n + '"></i>';
+const btn = (text, fn, i = '', cls = '') =>
+  '<button class="' +
+  cls +
+  '" aria-label="' +
+  esc(text) +
+  '" title="' +
+  esc(text) +
+  '" onclick="' +
+  esc(fn) +
+  '">' +
+  (i ? icon(i) : '') +
+  (cls === 'compact' ? '<span hidden>' + esc(text) + '</span>' : esc(text)) +
+  '</button>';
+const fields = (s) => s.split(' ').filter(Boolean);
+const identity = 'division mandal management code school';
+const academic = 'reported appeared absent attendance absence high shine mid raise low bloom above pass';
+const summary =
+  'schools submitted outstanding submission ' +
+  academic +
+  ' prev delta improvement gap priority needHigh needLow needPresent expected sent valid excluded';
+const raw = identity + ' subject round date total status scope ' + academic + ' quality row';
+let tables = [],
+  jobs = [],
+  plots = [],
+  activeTable = -1;
+function table(title, rows, keys, total = null, detail = false) {
+  const id = tables.length,
+    cols = Array.isArray(keys) ? keys : fields(keys);
+  const t = { id, title, rows, cols, total, detail, page: 0, search: '', sort: '', dir: 1 };
+  tables.push(t);
+  if (!detail && activeTable < 0) activeTable = id;
+  return (
+    '<article class="panel"><div class="line"><h2>' +
+    esc(title) +
+    '</h2><input type="search" placeholder="Search rows" aria-label="Search rows" oninput="searchTable(' +
+    id +
+    ',this.value)">' +
+    ['Excel', 'CSV', 'PDF', 'Print']
+      .map((x, j) =>
+        btn(
+          x,
+          'download(' + id + ',' + j + ')',
+          ['file-spreadsheet', 'file-text', 'file-down', 'printer'][j],
+          'compact',
+        ),
+      )
+      .join('') +
+    '</div><div id="t' +
+    id +
+    '"></div></article>'
+  );
+}
+function searchTable(id, v) {
+  const t = tables[id];
+  t.search = v.toLowerCase();
+  t.page = 0;
+  paint(t);
+}
+function order(id, k) {
+  const t = tables[id];
+  t.dir = t.sort === k ? -t.dir : 1;
+  t.sort = k;
+  t.page = 0;
+  paint(t);
+}
+function filtered(t) {
+  const a = t.search
+    ? t.rows.filter((x) => t.cols.some((k) => fmt(k, x[k]).toLowerCase().includes(t.search)))
+    : t.rows.slice();
+  const k = t.sort;
+  if (k)
+    a.sort((x, y) =>
+      x[k] == null
+        ? 1
+        : y[k] == null
+          ? -1
+          : t.dir * (typeof x[k] === 'number' ? x[k] - y[k] : A.cmp(x[k], y[k])),
+    );
+  return a;
+}
+function totalRow(t) {
+  if (!t.search) return t.total;
+  const rows = [...new Set(t.list.flatMap((x) => x._rows || []))];
+  return rows.length ? A.stats(rows) : null;
+}
+function paint(t) {
+  const { id, cols } = t,
+    el = by('t' + id);
+  if (!el) return;
+  const a = (t.list = filtered(t)),
+    start = t.page * 20;
+  if (!a.length) {
+    el.innerHTML = '<div class="empty">No matching records. Change the filters or search.</div>';
+    return;
+  }
+  const cells = (x, foot = false) =>
+    cols
+      .map((k, j) => {
+        const bg =
+          x._heat?.[k] ||
+          (k === 'priority' ? ['#ffe4e6', '#ffedd5', '#fef3c7', '#dcfce7'][x.level] : '');
+        return (
+          '<td style="color:' +
+          colors(k) +
+          ';background-color:' +
+          (bg || '') +
+          '">' +
+          esc(foot && !j ? 'Total' : foot && x[k] == null ? '' : fmt(k, x[k])) +
+          '</td>'
+        );
+      })
+      .join('');
+  const total = (t.shownTotal = totalRow(t));
+  el.innerHTML =
+    '<div class="scroll"><table><thead><tr>' +
+    cols
+      .map(
+        (k, j) =>
+          '<th tabindex="0" data-k="' +
+          j +
+          '">' +
+          esc(labels[k] || k) +
+          (k === t.sort ? (t.dir === 1 ? ' ↑' : ' ↓') : '') +
+          '</th>',
+      )
+      .join('') +
+    '</tr></thead><tbody>' +
+    a
+      .slice(start, start + 20)
+      .map(
+        (x, j) =>
+          '<tr ' +
+          (x._rows ? 'tabindex="0" data-i="' + (j + start) + '"' : '') +
+          '>' +
+          cells(x) +
+          '</tr>',
+      )
+      .join('') +
+    '</tbody>' +
+    (total ? '<tfoot><tr>' + cells(total, true) + '</tr></tfoot>' : '') +
+    '</table></div><div class="foot"><span>' +
+    num(start + 1) +
+    '–' +
+    num(Math.min(start + 20, a.length)) +
+    ' of ' +
+    num(a.length) +
+    '</span>' +
+    (start ? btn('Previous', 'page(' + id + ',-1)') : '') +
+    (start + 20 < a.length ? btn('Next', 'page(' + id + ',1)') : '') +
+    '</div>';
+  el.onclick = (e) => {
+    const th = e.target.closest('th'),
+      tr = e.target.closest('tr[data-i]');
+    if (th) return order(id, cols[+th.dataset.k]);
+    if (!tr) return;
+    const x = a[+tr.dataset.i],
+      k = cols[e.target.cellIndex ?? 0];
+    if (['mandal', 'management', 'school', 'code', 'division', 'district'].includes(k) && x[k])
+      return focusGroup(k, x);
+    const subset = selectCount(x._rows, k);
+    drill((labels[k] || k) + ' · ' + (x._name || t.title), subset);
+  };
+  el.onkeydown = (e) => {
+    if (e.key === 'Enter' && e.target.matches('th,tr')) e.target.click();
+  };
+}
+function page(id, d) {
+  tables[id].page += d;
+  paint(tables[id]);
+}
+function selectCount(rows, k) {
+  if (['complete', 'perfect'].includes(k))
+    return [...A.group(rows, ['code']).values()].filter((a) => A.stats(a)[k]).flat();
+  return rows.filter((x) =>
+    ['outstanding', 'pending', 'pendingRate'].includes(k)
+      ? x.expected && ['Missing', 'Not Submitted'].includes(x.status)
+      : k === 'explicit'
+        ? x.status === 'Not Submitted'
+        : k === 'missing'
+          ? x.status === 'Missing'
+          : ['sent', 'submitted'].includes(k)
+            ? x.expected && x.status === 'Submitted'
+            : k === 'excluded'
+              ? x.expected && !x.valid && x.status === 'Submitted'
+              : fields(academic + ' valid').includes(k)
+                ? x.valid && (!['high', 'low', 'mid', 'absent', 'appeared'].includes(k) || x[k] > 0)
+                : true,
+  );
+}
+function detailRows(rows) {
+  return rows.map((x) => ({
+    ...x,
+    ...(x.valid ? A.stats([x]) : Object.fromEntries(fields(academic).map((k) => [k, null]))),
+    quality: x.valid ? 'Included' : x.status === 'Submitted' ? 'Excluded' : 'N/A',
+    _rows: [x],
+  }));
+}
+function drill(title, rows) {
+  const el = by('detail');
+  if (el.open) el.close();
+  tables = tables.filter((t) => !t.detail);
+  by('dt').textContent = title;
+  by('dv').innerHTML = table('School assessments', detailRows(rows), raw, A.stats(rows), true);
+  paint(tables.at(-1));
+  icons();
+  el.showModal();
+}
+</script>

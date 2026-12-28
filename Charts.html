@@ -1,0 +1,238 @@
+<script>
+function chart(title, groups, metrics, type = 'bar') {
+  const id = jobs.length;
+  jobs.push({ id, title, groups, metrics: fields(metrics), type });
+  return (
+    '<article class="panel"><div class="line"><h2>' +
+    esc(title) +
+    '</h2>' +
+    btn('Full screen', 'full(by("c' + id + '").parentElement)', 'maximize', 'compact') +
+    btn('Save PNG', 'savePlot(' + id + ')', 'download', 'compact') +
+    '</div><div class="chart" id="c' +
+    id +
+    '"></div></article>'
+  );
+}
+function savePlot(id) {
+  const a = document.createElement('a');
+  a.download = jobs[id].title + '.png';
+  a.href = plots[id].getDataURL({ pixelRatio: 2, backgroundColor: '#fff' });
+  a.click();
+}
+function draw({ id, title, groups: g, metrics: m, type }) {
+  const el = by('c' + id);
+  if (!window.echarts) {
+    el.textContent = 'Chart library unavailable. Check network access.';
+    return;
+  }
+  if (!g.some((x) => m.some((k) => x[k] != null))) {
+    el.innerHTML = '<div class="empty">No comparable results for this selection.</div>';
+    return;
+  }
+  const p = (plots[id] = echarts.init(el)),
+    names = g.map((x) => String(x._name));
+  const pie = type === 'pie',
+    heat = type === 'heat',
+    scatter = type === 'scatter',
+    horizontal = ['horizontal', 'diverge', 'bullet'].includes(type);
+  const option = {
+    animation: false,
+    color: m.map(
+      (k, i) =>
+        ({ raise: '#ed8b24', shine: '#008960', bloom: '#d8444c', base: '#84a7d3', current: '#124f9e' })[
+          k
+        ] ||
+        palette[k] ||
+        ['#165ca7', '#088477', '#da7724', '#8946a8', '#43506e', '#a1334a', '#357486'][i % 7],
+    ),
+    legend: { bottom: 0, type: 'scroll', textStyle: { color: '#364b64' } },
+    tooltip: {
+      renderMode: 'richText',
+      confine: true,
+      formatter: (v) => {
+        const x = g[pie ? 0 : v.dataIndex],
+          keys = pie ? [m[v.dataIndex]] : m;
+        return [
+          x._name,
+          ...keys.map((k) => (labels[k] || k) + '  ' + fmt(k, x[k])),
+          ...['high', 'mid', 'low', 'absent', 'appeared']
+            .filter((k) => x[k] != null)
+            .map(
+              (k) =>
+                labels[k] +
+                '  ' +
+                num(x[k]) +
+                '  ' +
+                percent(
+                  x[
+                    {
+                      high: 'shine',
+                      mid: 'raise',
+                      low: 'bloom',
+                      absent: 'absence',
+                      appeared: 'attendance',
+                    }[k]
+                  ],
+                ),
+            ),
+          'Submitted  ' + num(x.sent) + ' / ' + num(x.expected) + '  ' + percent(x.submission),
+        ].join('\n');
+      },
+    },
+  };
+  const cat = {
+    type: 'category',
+    data: names,
+    axisLabel: {
+      width: horizontal ? 120 : 86,
+      overflow: 'truncate',
+      color: '#405774',
+      rotate: !horizontal && g.length > 4 ? 24 : 0,
+    },
+  };
+  const value = {
+    type: 'value',
+    splitLine: { lineStyle: { color: '#e6edf5' } },
+    axisLabel: { formatter: m.every((k) => pctKeys.includes(k)) ? '{value}%' : '{value}' },
+  };
+  if (pie) {
+    option.title = {
+      text: num(m[0] === 'submission' ? g[0].expected : g[0].appeared),
+      subtext: m[0] === 'submission' ? 'Assessments' : 'Appeared',
+      left: 'center',
+      top: '35%',
+      itemGap: 3,
+      textStyle: { color: '#112b4a', fontSize: 22 },
+      subtextStyle: { color: '#52677f' },
+    };
+    option.series = [
+      {
+        type: 'pie',
+        radius: ['48%', '68%'],
+        center: ['50%', '44%'],
+        stillShowZeroSum: false,
+        label: { formatter: (v) => percent(v.value) },
+        data: m.map((k) => ({
+          name: labels[k],
+          value: g[0][k],
+          itemStyle: { color: option.color[m.indexOf(k)] },
+        })),
+      },
+    ];
+  } else {
+    option.grid = { left: 6, right: 24, top: 26, bottom: g.length > 12 ? 68 : 44, containLabel: true };
+    option.xAxis = horizontal ? value : cat;
+    option.yAxis = horizontal ? { ...cat, inverse: true } : value;
+    if (g.length > 12 && !scatter && !heat)
+      option.dataZoom = [
+        {
+          type: 'slider',
+          ...(horizontal
+            ? { yAxisIndex: 0, width: 12, right: 0 }
+            : { xAxisIndex: 0, height: 13, bottom: 32 }),
+          startValue: 0,
+          endValue: horizontal ? 7 : 11,
+          filterMode: 'empty',
+        },
+      ];
+    option.series = m.map((k) => ({
+      name: labels[k] || k,
+      type: ['line', 'area'].includes(type) ? 'line' : 'bar',
+      areaStyle: type === 'area' ? { opacity: 0.14 } : undefined,
+      barMaxWidth: 68,
+      label: {
+        show: type === 'stack' && g.length <= 5,
+        position: 'inside',
+        formatter: (v) => (v.value > 8 ? percent(v.value) : ''),
+        fontWeight: 'bold',
+        color: k === 'raise' ? '#472100' : 'white',
+      },
+      stack: type === 'stack' ? 'total' : undefined,
+      symbolSize: 8,
+      data: g.map((x) =>
+        type === 'diverge'
+          ? { value: x[k], itemStyle: { color: x[k] < 0 ? '#ce343e' : '#00845e' } }
+          : x[k],
+      ),
+    }));
+    if (type === 'stack' && m.every((k) => pctKeys.includes(k))) option.yAxis.max = 100;
+    if (type === 'bullet') {
+      option.xAxis.max = 100;
+      option.series[0].data = g.map((x) => ({
+        value: x.share,
+        itemStyle: { color: colors(x.metricKey) },
+      }));
+      option.series[0].showBackground = true;
+      option.series.push({
+        type: 'scatter',
+        name: 'Target',
+        symbol: 'rect',
+        symbolSize: [4, 30],
+        itemStyle: { color: '#0a2344' },
+        data: g.map((x, i) => [x.target, i]),
+      });
+    }
+    if (scatter) {
+      option.xAxis = { ...value, name: 'Attendance', nameLocation: 'middle', nameGap: 28 };
+      option.yAxis = { ...value, name: '10 and above' };
+      option.series = [{ type: 'scatter', symbolSize: 10, data: g.map((x) => [x.attendance, x.pass]) }];
+    }
+    if (heat) {
+      option.xAxis = { ...cat, data: m.map((k) => labels[k]), axisLabel: { rotate: 0 } };
+      option.yAxis = { ...cat, inverse: true, axisLabel: { width: 122, overflow: 'truncate' } };
+      option.visualMap = {
+        show: false,
+        min: 0,
+        max: m[0] === 'pending' ? Math.max(1, ...g.map((x) => x.pending)) : 100,
+        inRange: { color: m[0] === 'pending' ? ['#fff4e6', '#f49357'] : ['#e9f5ff', '#56aacd'] },
+      };
+      option.series = [
+        {
+          type: 'heatmap',
+          label: { show: true, formatter: (v) => fmt(m[v.value[0]], v.value[2]) },
+          data: g.flatMap((x, i) => m.map((k, j) => [j, i, x[k] ?? '-'])),
+        },
+      ];
+      if (g.length > 9)
+        option.dataZoom = [
+          {
+            type: 'slider',
+            yAxisIndex: 0,
+            startValue: 0,
+            endValue: 8,
+            width: 12,
+            right: 0,
+            filterMode: 'empty',
+          },
+        ];
+      const tip = option.tooltip.formatter;
+      option.tooltip.formatter = (v) => tip({ ...v, dataIndex: v.value[1] });
+    }
+  }
+  p.setOption(option);
+  p.on('click', (v) => {
+    const x = g[pie ? 0 : heat ? v.value[1] : v.dataIndex];
+    if (x)
+      drill(
+        x._name,
+        selectCount(
+          x._rows || [],
+          pie ? m[v.dataIndex] : type === 'bullet' ? x.metricKey : m[v.seriesIndex],
+        ),
+      );
+  });
+  observer.observe(el);
+}
+const observer = new ResizeObserver((entries) =>
+  entries.forEach((e) => window.echarts?.getInstanceByDom(e.target)?.resize()),
+);
+async function full(el = document.documentElement) {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await el.requestFullscreen();
+  } catch {
+    el.classList.toggle('expanded');
+    if (el === document.documentElement) document.body.classList.toggle('toggle');
+  }
+}
+</script>
