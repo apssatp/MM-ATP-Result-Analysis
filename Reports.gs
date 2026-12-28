@@ -1,5 +1,6 @@
 function review_(te, o, rounds, subjects, managers, ranked, schools, c, d, scope) {
   const n = (x) => (x == null ? 'N/A' : x.toLocaleString('en-IN'));
+  const avg = x=>x==null?'N/A':x.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
   const p = (x) => (x == null ? 'N/A' : x.toFixed(2) + '%');
   const list = (a, f) => (a.length ? a.map(f).join(', ') : '—');
   const worst = ranked
@@ -42,6 +43,7 @@ function review_(te, o, rounds, subjects, managers, ranked, schools, c, d, scope
         '). పెండింగ్‌లో ' +
         n(o.pending) +
         '.',
+      'ప్రతి పరీక్షకు సగటు హాజరు '+avg(o.avgPresent)+', సగటు గైర్హాజరు '+avg(o.avgAbsent)+'.',
       'మొత్తం ' +
         n(o.reported) +
         ' ' +
@@ -120,6 +122,7 @@ function review_(te, o, rounds, subjects, managers, ranked, schools, c, d, scope
       (d.confirmed
         ? 'Coverage uses the configured roster and schedule.'
         : 'This rate covers recorded assessments only. Full coverage is unconfirmed.'),
+    'Across '+n(o.coveredExams)+' subject exams with valid results, an average of '+avg(o.avgPresent)+' were present and '+avg(o.avgAbsent)+' absent per exam.',
     'Of ' +
       n(o.reported) +
       ' reported ' +

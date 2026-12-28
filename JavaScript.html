@@ -123,6 +123,7 @@ function load(force = false) {
     .loadDashboard(force);
 }
 function reset(clear = false) {
+  barBase=barRound='';
   F = Object.fromEntries(filterKeys.map((k) => [k, []]));
   if (!clear) {
     if (D.rows.some((x) => x.district === 'Ananthapuramu')) F.district = ['Ananthapuramu'];
@@ -218,6 +219,7 @@ function findChoice(el) {
     x.hidden = !x.textContent.toLowerCase().includes(el.value.toLowerCase());
 }
 function choose(k, i) {
+  if(k==='round')barBase=barRound='';
   const search = by('f' + k)?.querySelector('input[type=search]')?.value || '';
   const v = options(k)[i];
   F[k] = v == null ? [] : F[k].includes(v) ? F[k].filter((s) => s !== v) : [...F[k], v];
@@ -331,7 +333,9 @@ function cards(keys, stars = false) {
           target = D.targets[rate];
         const caption = {
           submission: num(o.sent) + ' of ' + num(o.expected) + ' assessments',
-          attendance: num(o.appeared) + ' appeared',
+          attendance: fmt('avgPresent',o.avgPresent) + ' present per exam',
+          avgPresent: 'Across '+num(o.coveredExams)+' valid exams',
+          avgAbsent: 'Across '+num(o.coveredExams)+' valid exams',
           enrolled: 'Counted once per school',
           schools: num(o.mandals) + ' Mandals',
           submitted: 'At least one submission',
@@ -499,6 +503,7 @@ function matrix() {
   });
   return (
     metricPicker() +
+    subjectBars() +
     table('Subject progress · ' + labels[metric], list, [
       'subject',
       ...rr.map((r, i) => 'r' + i),
@@ -569,6 +574,7 @@ function comparison() {
         num(c.pairs) +
         ' matched school-subject pairs. Submission uses all due records. Aggregate changes cannot show individual student movement.',
     ) +
+    subjectBars(true) +
     table('Round comparison', values, 'metric base current change') +
     grid(
       chart('Previous and current', values, 'base current'),
@@ -593,11 +599,11 @@ function comparison() {
 }
 function attendance() {
   return (
-    cards('reported appeared absent attendance absence') +
+    cards('enrolled avgPresent avgAbsent attendance absence') +
     table(
       'Attendance by examination',
       examGroups(),
-      'serial round subject date eligible submitted outstanding submission reported appeared absent attendance absence prevAtt attDelta rank',
+      'serial round subject date eligible submitted outstanding submission enrolled coveredExams avgPresent avgAbsent attendance absence prevAtt attDelta rank',
       o,
     ) +
     grid(
@@ -610,12 +616,12 @@ function attendance() {
     table(
       'Full attendance',
       groups('code').filter((x) => x.perfect),
-      identity + ' reported appeared attendance',
+      identity + ' enrolled avgPresent avgAbsent attendance',
     ) +
     table(
       'Below attendance target',
       groups('code').filter((x) => x.attendance != null && x.attendance < D.targets.attendance),
-      identity + ' reported appeared absent attendance',
+      identity + ' enrolled avgPresent avgAbsent attendance',
     ) +
     ranking('attendance', 'mandal') +
     ranking('attendance', 'code')
@@ -669,7 +675,7 @@ function submissions() {
     table(
       'Submission by examination',
       groups('round subject'),
-      'round subject expected sent explicit missing pending submission pendingRate reported appeared date',
+      'round subject expected sent explicit missing pending submission pendingRate enrolled avgPresent avgAbsent date',
       o,
     ) +
     grid(
@@ -865,6 +871,7 @@ function alerts() {
 function overview() {
   return (
     cards('schools enrolled submission attendance').replace('class="cards"', 'class="cards hero"') +
+    cards('avgPresent avgAbsent coveredExams absence') +
     grid(
       chartBy('subject', 'Star classification by subject', 'shine raise bloom', 'stack'),
       chart(
@@ -875,8 +882,9 @@ function overview() {
       ),
     ).replace('class="grid"', 'class="grid feature"') +
     cards('high mid low above pass') +
+    subjectBars() +
     cards(
-      'eligible mandals exams submitted outstanding reported appeared absent absence shine raise bloom improvement perfect complete',
+      'eligible mandals exams submitted outstanding shine raise bloom improvement perfect complete',
     ) +
     performance('district', 'District summary') +
     performance('division', 'Explore divisions') +

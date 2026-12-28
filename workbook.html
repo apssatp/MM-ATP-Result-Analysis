@@ -16,7 +16,7 @@ function initWorkbook(){
   render();
 }
 function changePublic(key,value){
-  if(key==='round')publicRound=value;
+  if(key==='round'){publicRound=value;barBase=barRound='';}
   else publicSubject=value;
   render();
 }
@@ -36,7 +36,7 @@ function districtDashboard(){
   if(publicRound)F.round=[publicRound];
   if(publicSubject)F.subject=[publicSubject];
   const selectScope=(key,values,value,all)=>'<select aria-label="'+labels[key]+'" onchange="changePublic(\''+key+'\',this.value)">'+['',...values].map(v=>'<option value="'+esc(v)+'" '+(value===v?'selected':'')+'>'+esc(v||all)+'</option>').join('')+'</select>';
-  by('filters').innerHTML=selectScope('round',rounds,publicRound,'All rounds')+selectScope('subject',subjects,publicSubject,'All subjects')+btn('Reset','publicSubject="";publicRound=rounds.at(-1);render()','rotate-ccw');
+  by('filters').innerHTML=selectScope('round',rounds,publicRound,'All rounds')+selectScope('subject',subjects,publicSubject,'All subjects')+btn('Reset','barBase=barRound=publicSubject="";publicRound=rounds.at(-1);render()','rotate-ccw');
   const menu=[0,1,2,3,4,5,17];
   by('nav').innerHTML=menu.map(i=>(i===0?'<small>Monitoring</small>':i===4?'<small>Performance</small>':i===17?'<small>Reports</small>':'')+btn(pages[i],'go('+i+')',symbols[i],moduleId===i?'on':'')).join('');
   by('notice').textContent='';
@@ -55,12 +55,12 @@ function districtDashboard(){
   const breakdown=()=>table('District totals by examination',rows,'round subject '+cols,o);
   let body='';
   switch(moduleId){
-    case 0:body=hero+stars()+cards('high mid low above pass')+breakdown()+cards('submitted outstanding reported appeared absent absence perfect complete');break;
-    case 1:body=cards('reported appeared absent attendance absence')+grid(chart('Attendance by subject',bySubject,'attendance'),chart('Attendance across rounds',byRound,'attendance','line'))+breakdown();break;
+    case 0:body=hero+cards('avgPresent avgAbsent coveredExams absence')+stars()+cards('high mid low above pass')+subjectBars()+breakdown()+cards('submitted outstanding perfect complete');break;
+    case 1:body=cards('enrolled avgPresent avgAbsent attendance absence')+grid(chart('Attendance by subject',bySubject,'attendance'),chart('Attendance across rounds',byRound,'attendance','line'))+breakdown();break;
     case 2:body=cards('sent pending submission pendingRate')+grid(chart('Submission by subject',bySubject,'submission'),chart('Submission across rounds',byRound,'submission','line'))+breakdown();break;
     case 3:body=cards('high mid low')+stars()+breakdown();break;
-    case 4:body=grid(chart('Attendance by round',byRound,'attendance','line'),chart('Performance by round',byRound,'shine raise bloom','line'))+table('District totals by round',byRound,'round '+cols);break;
-    case 5:body=stars()+table('District totals by subject',bySubject,'subject '+cols,o);break;
+    case 4:body=subjectBars()+grid(chart('Attendance by round',byRound,'attendance','line'),chart('Performance by round',byRound,'shine raise bloom','line'))+table('District totals by round',byRound,'round '+cols);break;
+    case 5:body=subjectBars()+stars()+table('District totals by subject',bySubject,'subject '+cols,o);break;
     case 17:body=breakdown()+table('District totals by subject',bySubject,'subject '+cols,o)+table('District totals by round',byRound,'round '+cols);break;
   }
   by('view').innerHTML=info('Among Recorded Assessments · '+num(o.valid)+' valid of '+num(o.sent)+' submitted · '+num(o.excluded)+' excluded · '+(rows.length>1?'Student-assessments':'Students'))+body;

@@ -21,6 +21,16 @@ function verify(raw, rows) {
     total = sum((r) => r[6]),
     n = total - abs;
   const s = A.stats(rows);
+  const exams = new Set(submitted.map(r=>JSON.stringify([r[31],r[30]]))).size;
+  assert.equal(s.coveredExams,exams);
+  assert.equal(s.avgPresent,n/exams);
+  assert.equal(s.avgAbsent,abs/exams);
+  const latest=new Map();
+  for(const row of raw){
+    const date=row[28].split('-').reverse().join('');
+    if(!latest.has(row[4])||latest.get(row[4]).date<=date)latest.set(row[4],{date,total:Number(row[6])});
+  }
+  assert.equal(s.enrolled,[...latest.values()].reduce((sum,x)=>sum+x.total,0));
   assert.equal(b + r + h, n);
   for (const [k, v] of Object.entries({
     expected: raw.length,

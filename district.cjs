@@ -8,7 +8,7 @@ const data = prepare_(...JSON.parse(read('.local/snapshot.json')),date,CONFIG);
 const a = analytics_(data);
 const selected = data.rows.filter(x=>x.expected && x.district==='Ananthapuramu');
 const totals = [];
-const allowed = 'schools mandals enrolled exams submitted outstanding expected sent pending submission pendingRate complete perfect valid excluded reported appeared absent low mid high above attendance absence shine raise bloom pass'.split(' ');
+const allowed = 'schools mandals enrolled exams coveredExams avgPresent avgAbsent submitted outstanding expected sent pending submission pendingRate complete perfect valid excluded reported appeared absent low mid high above attendance absence shine raise bloom pass'.split(' ');
 for (const round of ['',...a.unique(selected,'round')]) {
   if (round && !/^Round \d+$/.test(round)) throw Error('Check round label');
   const scope=selected.filter(x=>!round||x.round===round);

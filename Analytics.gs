@@ -32,7 +32,12 @@ function analytics_(data) {
       mid = sum('mid'),
       high = sum('high'),
       appeared = low + mid + high;
+    // Each exam contributes one district (or filtered group) headcount.
+    const coveredExams = group(valid, ['round','subject']).size;
     const o = {
+      coveredExams,
+      avgPresent: coveredExams ? appeared / coveredExams : null,
+      avgAbsent: coveredExams ? absent / coveredExams : null,
       schools: schools.size,
       eligible: data.hasRoster
         ? unique(

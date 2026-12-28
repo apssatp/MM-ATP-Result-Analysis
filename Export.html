@@ -9,6 +9,7 @@ function download(id, mode) {
   const meta = [
     title,
     scopeText(),
+    'Enrolment counts each school once. Present and absent averages use distinct subject exams with valid totals.',
     'Star percentages use only those present for each assessment. Absentees are excluded.',
     now() +
       ' · ' +
@@ -81,7 +82,7 @@ function download(id, mode) {
         if (r > meta.length && typeof val === 'number' && v !== 'Total') {
           cell.v = pctKeys.includes(k) ? val / 100 : val;
           cell.t = 'n';
-          cell.z = pctKeys.includes(k) ? '0.00%' : ppKeys.includes(k) ? '0.00" pp"' : '#,##0';
+          cell.z = ['avgPresent','avgAbsent'].includes(k) ? '#,##0.00' : pctKeys.includes(k) ? '0.00%' : ppKeys.includes(k) ? '0.00" pp"' : '#,##0';
         }
         cell.s = {
           font: {

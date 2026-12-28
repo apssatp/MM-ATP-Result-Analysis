@@ -20,6 +20,7 @@ function savePlot(id) {
   a.click();
 }
 function draw({ id, title, groups: g, metrics: m, type }) {
+  if(type==='subjectBars')return drawSubjectBars(jobs[id]);
   const el = by('c' + id);
   if (!window.echarts) {
     el.textContent = 'Chart library unavailable. Check network access.';
@@ -236,4 +237,84 @@ async function full(el = document.documentElement) {
     if (el === document.documentElement) document.body.classList.toggle('toggle');
   }
 }
+let barMetric = 'shine', barBase = '', barRound = '';
+function subjectBars(pairedView = false) {
+  const source = D.publicOnly
+    ? districtSnapshot.totals.filter(x => x.round && x.subject && (!publicSubject || x.subject === publicSubject))
+    : historyRows.filter(x => x.expected);
+  const available = pairedView && F.round.length ? rounds.filter(r => F.round.includes(r)) : rounds;
+  if (available.length < 2) return info('Subject comparison requires two assessment rounds.');
+  const right = pairedView ? current : (available.includes(barRound) ? barRound : F.round.at(-1) || available.at(-1));
+  const left = pairedView ? base : (available.includes(barBase) && barBase !== right ? barBase :
+    available[available.indexOf(right)-1] || available.find(r=>r!==right));
+  const matched = pairedView && common && barMetric !== 'submission';
+  const selected = source.filter(x=>x.round===left || x.round===right);
+  const grouped = A.group(selected,['subject','round']);
+  const data = A.unique(selected,'subject').map(subject=>{
+    let sets = [left,right].map(r=>grouped.get(JSON.stringify([subject,r])) || []);
+    if(matched){
+      const codes=sets.map(a=>new Set(a.filter(x=>x.valid).map(x=>x.code)));
+      sets=sets.map((a,i)=>a.filter(x=>x.valid && codes[1-i].has(x.code)));
+    }
+    const stats=sets.map(a=>D.publicOnly ? a[0] : A.stats(a));
+    return {subject,sets,stats,values:stats.map(s=>s?.[barMetric]??null)};
+  });
+  const id=jobs.length;
+  jobs.push({id,title:'Subject comparison - '+labels[barMetric]+' - '+left+' vs '+right,
+    type:'subjectBars',data,periods:[left,right],measure:barMetric});
+  const pick=(label,values,v,handler)=>select(label,values,v,handler+';render()');
+  if(!pairedView){ barBase=left; barRound=right; }
+  const controls=pairedView?'':pick('Base round',available,left,'changeBarRound(0,this.value)')+
+    pick('Comparison round',available,right,'changeBarRound(1,this.value)');
+  return '<article class="panel"><div class="line"><h2>Subject-wise round comparison</h2>'+
+    btn('Full screen','full(by("c'+id+'").parentElement)','maximize','compact')+
+    btn('Save PNG','savePlot('+id+')','download','compact')+'</div>'+
+    tools(controls,pick('Measure',fields('shine raise bloom pass attendance absence submission'),barMetric,'barMetric=this.value'))+
+    '<div class="chart" id="c'+id+'"></div><small>'+
+    (matched?'Common schools per subject':'All available records per round')+
+    (['shine','raise','bloom','pass'].includes(barMetric)?' · Percentages use attendees only':'')+
+    ' · Missing results are N/A.</small></article>';
+}
+function drawSubjectBars({id,data,periods,measure}){
+  const el=by('c'+id);
+  if(!window.echarts||!data.some(x=>x.values.some(v=>v!=null))){
+    el.innerHTML='<div class="empty">'+(!window.echarts?'Chart library unavailable.':'No comparable results. Check the date, subject and round filters.')+'</div>';return;
+  }
+  const seriesColor={shine:'#007d57',raise:'#b55400',bloom:'#bf3047',absence:'#475569',attendance:'#1256a1',submission:'#1256a1',pass:'#077a92'};
+  const count={shine:'high',raise:'mid',bloom:'low',pass:'above',attendance:'appeared',absence:'absent',submission:'sent'}[measure];
+  const denominator=measure==='submission'?'expected':['attendance','absence'].includes(measure)?'reported':'appeared';
+  const p=plots[id]=echarts.init(el);
+  p.setOption({
+    animation:false,
+    color:['#9eb6cd',seriesColor[measure]],
+    legend:{bottom:0,itemWidth:18,itemHeight:11},
+    grid:{left:8,right:12,top:24,bottom:38,containLabel:true},
+    xAxis:{type:'category',data:data.map(x=>x.subject),axisLabel:{interval:0,formatter:s=>s.replaceAll(' ','\n'),fontSize:12}},
+    yAxis:{type:'value',min:0,max:100,interval:20,axisLabel:{formatter:'{value}%'},splitLine:{lineStyle:{color:'#e6edf5'}}},
+    tooltip:{trigger:'axis',renderMode:'richText',confine:true,formatter:items=>{
+      if(!items.length)return '';
+      const x=data[items[0].dataIndex];
+      return [x.subject+' · '+labels[measure],...periods.map((r,i)=>{
+        const s=x.stats[i];
+        return r+'   '+percent(x.values[i])+(x.values[i]==null?'':'   ('+num(s[count])+' / '+num(s[denominator])+')');
+      }),'Change   '+points(A.diff(x.values[1],x.values[0]))].join('\n');
+    }},
+    series:periods.map((name,i)=>({name,type:'bar',barMaxWidth:50,barGap:'12%',itemStyle:{borderRadius:[3,3,0,0]},
+      data:data.map(x=>x.values[i]),label:{show:true,position:'top',fontSize:11,color:'#173452',formatter:v=>percent(v.value)},
+      labelLayout:{hideOverlap:true}})),
+    media:[{query:{maxWidth:Math.max(450,data.length*103)},option:{
+      grid:{left:32,right:8,bottom:45},xAxis:{axisLabel:{rotate:42,fontSize:10,formatter:s=>s.replaceAll(' ','\n')}},
+      series:[{label:{show:false}},{label:{show:false}}]
+    }}]
+  });
+  p.on('click',v=>{
+    const x=data[v.dataIndex],r=periods[v.seriesIndex],subset=x.sets[v.seriesIndex];
+    if(D.publicOnly){
+      publicRound=r; publicSubject=x.subject;render();publicDetails(x.subject+' · '+r);
+    }else drill(x.subject+' · '+r+' · '+labels[measure],subset);
+  });
+  observer.observe(el);
+}
+
+function changeBarRound(i,value){if(i===0){if(value===barRound)barRound=barBase;barBase=value;}else{if(value===barBase)barBase=barRound;barRound=value;}}
 </script>

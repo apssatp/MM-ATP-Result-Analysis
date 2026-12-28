@@ -22,9 +22,12 @@ const labels = {
   complete: '100% submission',
   perfect: '100% attendance',
   total: 'Enrolment',
-  reported: 'Reported enrolment',
-  appeared: 'Appeared',
-  absent: 'Absent',
+  coveredExams: 'Exams with valid totals',
+  avgPresent: 'Average present',
+  avgAbsent: 'Average absent',
+  reported: 'Reported student-assessments',
+  appeared: 'Total appearances',
+  absent: 'Total absences',
   attendance: 'Attendance %',
   absence: 'Absenteeism %',
   high: 'Shining Stars',
@@ -97,6 +100,7 @@ Object.assign(palette, {
   shine: palette.high,
   raise: palette.mid,
   bloom: palette.low,
+  avgPresent: palette.appeared, avgAbsent: palette.absent,
   absence: palette.absent,
   attendance: palette.appeared,
 });
@@ -115,6 +119,7 @@ const fmt = (k, v) =>
     ? 'N/A'
     : typeof v !== 'number'
       ? String(v)
+      : ['avgPresent','avgAbsent'].includes(k) ? v.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})
       : pctKeys.includes(k)
         ? percent(v)
         : ppKeys.includes(k)
@@ -136,9 +141,9 @@ const btn = (text, fn, i = '', cls = '') =>
   '</button>';
 const fields = (s) => s.split(' ').filter(Boolean);
 const identity = 'division mandal management code school';
-const academic = 'reported appeared absent attendance absence high shine mid raise low bloom above pass';
+const academic = 'coveredExams avgPresent avgAbsent reported appeared absent attendance absence high shine mid raise low bloom above pass';
 const summary =
-  'schools submitted outstanding submission ' +
+  'schools enrolled submitted outstanding submission ' +
   academic +
   ' prev delta improvement gap priority needHigh needLow needPresent expected sent valid excluded';
 const raw = identity + ' subject round date total status scope ' + academic + ' quality row';
