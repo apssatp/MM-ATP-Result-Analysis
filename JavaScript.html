@@ -1305,8 +1305,8 @@ function content() {
         ) +
         table(
           'Data validation',
-          D.issues.filter((x) => match(x)&&(!eligibleCodes||eligibleCodes.has(x.code))),
-          'row ' + identity + ' subject round total reason fix',
+          D.issues.filter((x) => match(x)&&(!eligibleCodes||eligibleCodes.has(x.code))).sort((a,b)=>Number(b.round==='Unassigned')-Number(a.round==='Unassigned')),
+          'row date ' + identity + ' subject round total reason fix',
         )
       );
     case 16:

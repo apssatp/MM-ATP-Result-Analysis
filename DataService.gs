@@ -80,13 +80,21 @@ function prepare_(master, list, today, c) {
   const issue = (x, reason, fix) => issues.push({ ...x, reason, fix });
   // One chronological round per distinct subject date, regardless of school or input order.
   const calendar=new Map(), divisions=new Map();
+  const mixed=new Map();
+  for(const row of master.slice(3)){
+    const marked=[];
+    for(const {name,i} of bands.values()){
+      if([0,1,2].some(k=>Math.abs(Number(row[i+k]))>0))marked.push(name);
+    }
+    if(marked.length>1)mixed.set(row,marked);
+  }
   if(official && autoRoster)for(const code of directory.keys())eligible.add(code);
   for(const row of master.slice(3)){
     const code=str(row[4]);
     if(!code || (eligible.size&&!eligible.has(code)))continue;
     const d=date(row[28]),subject=norm(row[30]);
     if(str(row[2]))divisions.set(norm(row[3]),str(row[2]));
-    if(!bands.has(subject)||!d||d<c.startDate)continue;
+    if(mixed.has(row)||!bands.has(subject)||!d||d<c.startDate)continue;
     if(!calendar.has(subject))calendar.set(subject,new Set());
     calendar.get(subject).add(d);
   }
@@ -117,6 +125,12 @@ function prepare_(master, list, today, c) {
     };
     if(x.date && c.startDate && x.date<c.startDate)return;
     const check = (msg, fix) => issue(x, msg, fix);
+    if(mixed.has(a)){
+      issue({...x,round:'Unassigned',status:'Verify',valid:false,expected:false},
+        'Multiple subjects with marks: '+mixed.get(a).join(', '),
+        'Verify the subject and date in Master. Excluded from round and submission counts.');
+      return;
+    }
     if (!code) check('Missing school code', 'Check List F');
     else if (!ref) check('Code missing from List', 'Verify UDISE');
     if (!str(a[3])) check('Missing Mandal', 'Verify Master D');

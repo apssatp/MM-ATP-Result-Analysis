@@ -12,7 +12,10 @@ const d = run(),
 new Function(api.shared_().slice(8, -9));
 const raw=m.slice(3).filter(x=>x[4]);
 const roster=new Map(l.slice(1).map(x=>[x[5],x]));
-const inputs=raw.filter(x=>x[28]);
+const mixedRows=raw.filter(x=>new Set(x.slice(7,28).flatMap((n,i)=>Number(n)?[Math.floor(i/3)]:[])).size>1);
+const inputs=raw.filter(x=>x[28]&&!mixedRows.includes(x));
+assert.equal(d.issues.filter(x=>x.reason.startsWith('Multiple subjects')).length,mixedRows.length);
+assert.deepEqual([...new Set(d.rows.filter(x=>x.subject==='Telugu').map(x=>x.date+' '+x.round))].sort(),['2026-12-07 Round 1','2026-12-14 Round 2','2026-12-21 Round 3']);
 const bySubject=new Map();
 for(const a of inputs){
  const date=a[28].split('-').reverse().join('-');
@@ -35,7 +38,7 @@ for(const row of inputs){
 }
 const input=[...unique.values()];
 assert.equal(d.rows.length,roster.size*dates.size);
-assert.equal(d.undated.length,raw.length-inputs.length);
+assert.equal(d.undated.length,raw.length-inputs.length-mixedRows.length);
 for(const x of d.rows){
  const status=dates.get([x.date,x.round,x.subject].join('|')).get(x.code);
  assert.ok(roster.has(x.code));
@@ -43,7 +46,7 @@ for(const x of d.rows){
  assert.equal(x.origin,status?'Recorded':'Missing record');
 }
 const totals=A.stats(d.rows);
-assert.deepEqual([totals.enrolled,totals.expected,totals.sent,totals.explicit,totals.missing,totals.excluded],[19753,8715,8038,31,646,1]);
+assert.deepEqual([totals.enrolled,totals.expected,totals.sent,totals.explicit,totals.missing,totals.excluded],[19753,8300,8037,31,232,0]);
 const published=require('./district.json');
 assert.equal(published.directory.length,415);
 const masterSum=[...roster.values()].reduce((n,r)=>n+Number(r[8]),0);
