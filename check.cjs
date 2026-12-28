@@ -16,7 +16,7 @@ const { chromium } = require('playwright-core');
     await p.screenshot({ path: '.local/phone.png' });
     if (process.argv.includes('all')) {
       await p.setViewportSize({ width: 1360, height: 900 });
-      for (let i = 0; i < 21; i++) {
+      for (let i = 0; i < 23; i++) {
         console.log(
           i,
           await p.evaluate((i) => {

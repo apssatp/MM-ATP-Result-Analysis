@@ -52,8 +52,8 @@ function analytics_(data) {
         : null,
       mandals: unique(due, 'mandal').length,
       enrolled:
-        latest.length && latest.every((x) => x.total >= 0 && x.total != null)
-          ? sum('total', latest)
+        latest.length && latest.every((x) => (x.rosterTotal??x.total) >= 0 && (x.rosterTotal??x.total) != null)
+          ? latest.reduce((n,x)=>n+(x.rosterTotal??x.total),0)
           : null,
       exams: group(sent, ['date','round','subject']).size,
       submitted: unique(sent, 'code').length,

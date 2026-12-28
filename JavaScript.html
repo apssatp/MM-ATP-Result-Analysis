@@ -350,7 +350,7 @@ function cards(keys, stars = false) {
           attendance: fmt('avgPresent',o.avgPresent) + ' present per exam',
           avgPresent: 'Across '+num(o.coveredExams)+' valid exams',
           avgAbsent: 'Across '+num(o.coveredExams)+' valid exams',
-          enrolled: 'Counted once per school',
+          enrolled: 'School Master · TotalStudents per school',
           schools: num(o.mandals) + ' Mandals',
           submitted: 'At least one submission',
           outstanding: 'At least one pending',
@@ -885,6 +885,7 @@ function mandalSubmissionReport() {
             division: s.division || '',
             mandal: s.mandal || '',
             school: s.school || '',
+            date:list[0].date,
             round: p.round,
             subject: p.subject,
             status: list.every((x) => x.origin === 'Missing record')
@@ -964,9 +965,9 @@ function mandalSubmissionReport() {
         num(sumSent) +
         ' submitted · ' +
         num(sumPending) +
-        ' pending (' +
+        ' pending · Submitted ' +
         percent(sumTotal ? (100 * sumSent) / sumTotal : null) +
-        '). Tap any pending schools number to open the school list.',
+        '. A school is pending if it missed any selected exam. Tap any pending schools number to open the school list.',
     ) +
     table(
       'Mandal-wise Submission Report',

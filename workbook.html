@@ -112,10 +112,11 @@ function publicMandalSubmission(){
   const dir=districtSnapshot.directory.map((x,id)=>({...x,id}))
     .filter(x=>Object.entries(pendingFilters).every(([k,v])=>!v||v===(k==='school'?schoolLabel(x):x[k])));
   const exams=districtSnapshot.exams.filter(matchesExam);
+  if(!exams.length)return info('No exam matches these filters.');
   const pairMap=new Map();
   for(const e of exams){
     const key=JSON.stringify([e.round,e.subject]);
-    if(!pairMap.has(key))pairMap.set(key,{round:e.round,subject:e.subject,exams:[]});
+    if(!pairMap.has(key))pairMap.set(key,{date:e.date,round:e.round,subject:e.subject,exams:[]});
     pairMap.get(key).exams.push({missing:new Set(e.missing),explicit:new Set(e.explicit),verify:new Set(e.verify)});
   }
   const pairs=[...pairMap.values()];
@@ -136,7 +137,7 @@ function publicMandalSubmission(){
         const submitted=p.exams.some(ex=>!ex.missing.has(s.id)&&!ex.explicit.has(s.id)&&!ex.verify.has(s.id));
         if(!submitted){
           const explicit=p.exams.some(ex=>ex.explicit.has(s.id));
-          missingPairs.push({division:s.division,mandal:s.mandal,school:s.school,round:p.round,subject:p.subject,status:explicit?'Not Submitted':'Missing record'});
+          missingPairs.push({date:p.date,division:s.division,mandal:s.mandal,school:s.school,round:p.round,subject:p.subject,status:explicit?'Not Submitted':'Missing record'});
         }
       }
       _allSchoolsList.push({division:s.division,mandal:s.mandal,school:s.school,management:s.management,status:missingPairs.length?'Pending':'Submitted'});
@@ -152,76 +153,59 @@ function publicMandalSubmission(){
   records.forEach((x,i)=>x.serial=i+1);
   const totalRowObj=records.length?{serial:'',mandal:'Total',totalSchools:sumTotal,schoolsSent:sumSent,schoolsPending:sumPending,schoolsPct:sumTotal?100*sumSent/sumTotal:null}:null;
   return tools(btn('Star Rating Mandal Report','go(22)','award'),btn('Not Submitted Schools','go(13)','school'),btn('Submission Table Report','go(20)','table-properties'))+
-    info(num(records.length)+' Mandals · '+num(sumTotal)+' schools · '+num(sumSent)+' submitted · '+num(sumPending)+' pending ('+percent(sumTotal?100*sumSent/sumTotal:null)+'). Tap any pending schools number to open the school list.')+
+    info(num(records.length)+' Mandals · '+num(sumTotal)+' schools · '+num(sumSent)+' submitted · '+num(sumPending)+' pending · Submitted '+percent(sumTotal?100*sumSent/sumTotal:null)+'. A school is pending if it missed any selected exam. Tap any pending schools number to open the school list.')+
     table('Mandal-wise Submission Report',records,'serial mandal totalSchools schoolsSent schoolsPending schoolsPct',totalRowObj);
 }
+// Keep school status separate from the published Mandal academic aggregates.
+function regionData(){
+ const {directory,exams,mandals,roundOrder,subjectOrder,mandalStats}=districtSnapshot;
+ const chosen=mandals.filter(m=>(!pendingFilters.division||m.division===pendingFilters.division)&&(!pendingFilters.mandal||m.mandal===pendingFilters.mandal));
+ const names=new Set(chosen.map(m=>m.mandal));
+ const calendar=new Map(exams.map(e=>[e.round+'|'+e.subject,e.date]));
+ const academics=[];
+ for(const [mi,ri,si,covered,total,appeared,absent,high,mid,low,count] of mandalStats){
+   const m=mandals[mi],round=roundOrder[ri],subject=subjectOrder[si];
+   if(!names.has(m.mandal))continue;
+   const date=calendar.get(round+'|'+subject);
+   if(!matchesExam({round,subject,date}))continue;
+   academics.push({...m,code:mi,date,subject,round,total,rosterTotal:m.enrolled,absent,high,mid,low,count,valid:true,expected:true,status:'Submitted'});
+ }
+ const statuses=[];
+ const schools=directory.map((x,id)=>({...x,code:id})).filter(x=>names.has(x.mandal));
+ for(const e of exams.filter(matchesExam)){
+   const miss=new Set(e.missing),zero=new Set(e.explicit),verify=new Set(e.verify);
+   for(const x of schools){
+     const status=miss.has(x.code)||zero.has(x.code)?'Not Submitted':verify.has(x.code)?'Verify':'Submitted';
+     statuses.push({...x,round:e.round,subject:e.subject,date:e.date,status,origin:miss.has(x.code)?'Missing record':'Recorded',expected:true});
+   }
+ }
+ function summary(data,roster=chosen){
+   const result=A.stats(data);
+   result.enrolled=roster.reduce((n,m)=>n+m.enrolled,0);
+   result.valid=data.reduce((n,m)=>n+m.count,0);
+   return result;
+ }
+ function aggregate(round,subject){
+   const keep=x=>(!round||x.round===round)&&(!subject||x.subject===subject);
+   const data=summary(academics.filter(keep)),stats=A.stats(statuses.filter(keep));
+   for(const key of fields('expected sent explicit missing pending submission pendingRate schools submitted outstanding complete mandals exams'))data[key]=stats[key];
+   data.excluded=data.sent-data.valid;
+   return {...data,round,subject,day:publicDate};
+ }
+ return {chosen,academics,statuses,summary,aggregate};
+}
 function publicMandalStars(){
-  const ms=districtSnapshot.mandals||[];
-  const stats=districtSnapshot.mandalStats||[];
-  const rOrder=districtSnapshot.roundOrder||[];
-  const sOrder=districtSnapshot.subjectOrder||[];
-  const selectedMandals=ms.map((x,idx)=>({...x,idx}))
-    .filter(x=>(!pendingFilters.division||x.division===pendingFilters.division)&&(!pendingFilters.mandal||x.mandal===pendingFilters.mandal));
-  const mSet=new Set(selectedMandals.map(x=>x.idx));
-  const acc=new Map(selectedMandals.map(x=>[x.idx,{covered:0,reported:0,appeared:0,absent:0,high:0,mid:0,low:0}]));
-  for(const [mi,ri,si,covered,reported,appeared,absent,high,mid,low] of stats){
-    if(!mSet.has(mi))continue;
-    if(publicRound && rOrder[ri]!==publicRound)continue;
-    if(publicSubject && sOrder[si]!==publicSubject)continue;
-    if(absentFilter==='with' && absent<=0)continue;
-    if(absentFilter==='none' && absent!==0)continue;
-    const t=acc.get(mi);
-    t.covered+=covered;t.reported+=reported;t.appeared+=appeared;t.absent+=absent;
-    t.high+=high;t.mid+=mid;t.low+=low;
-  }
-  const roundStars=(rawHigh,rawMid,rawLow,covered,enrolled)=>{
-    if(!covered)return {avgPresent:null,high:null,mid:null,low:null,starTotal:null};
-    const appeared=rawHigh+rawMid+rawLow;
-    const avgP=appeared/covered;
-    const starTotal=Math.min(enrolled??Infinity,Math.round(avgP));
-    const counts=[rawHigh,rawMid,rawLow];
-    const scaled=starTotal<Math.round(avgP);
-    const divisor=scaled?appeared:covered;
-    const parts=counts.map((n,i)=>{const numV=scaled?n*starTotal:n;return {i,whole:Math.floor(numV/divisor),remainder:numV%divisor};});
-    const left=starTotal-parts.reduce((n,x)=>n+x.whole,0);
-    parts.slice().sort((a,b)=>b.remainder-a.remainder||a.i-b.i).slice(0,left).forEach(x=>x.whole++);
-    return {avgPresent:Math.round(avgP),high:parts[0].whole,mid:parts[1].whole,low:parts[2].whole,starTotal};
-  };
-  let sumEnrolled=0,sumApp=0,sumAbs=0,sumH=0,sumM=0,sumL=0,sumAvgP=0,sumAvgA=0,hasAvg=false;
-  const records=selectedMandals.map(m=>{
-    const t=acc.get(m.idx);
-    sumEnrolled+=m.enrolled;sumApp+=t.appeared;sumAbs+=t.absent;sumH+=t.high;sumM+=t.mid;sumL+=t.low;
-    const rs=roundStars(t.high,t.mid,t.low,t.covered,m.enrolled);
-    const avgAbs=t.covered?Math.round(t.absent/t.covered):null;
-    if(rs.avgPresent!=null){sumAvgP+=rs.avgPresent;sumAvgA+=avgAbs;hasAvg=true;}
-    return {
-      mandal:m.mandal,division:m.division,_name:m.mandal,enrolled:m.enrolled,
-      avgPresent:rs.avgPresent,avgAbsent:avgAbs,
-      high:rs.high,mid:rs.mid,low:rs.low,
-      shine:t.appeared?100*t.high/t.appeared:null,
-      raise:t.appeared?100*t.mid/t.appeared:null,
-      bloom:t.appeared?100*t.low/t.appeared:null
-    };
-  });
+  if(pendingFilters.school||pendingFilters.management)return info('School and management results require the private workbook.')+tools(btn('Clear school filters','clearSchoolScope()'))+publicRegister();
+  const {chosen,academics,summary,statuses}=regionData();
+  if(!statuses.length)return info('No exams match these filters.');
+  const active=academics.filter(x=>!absentFilter||(absentFilter==='with'?x.absent>0:x.absent===0));
+  const records=chosen.map(m=>({...summary(active.filter(x=>x.mandal===m.mandal),[m]),...m,_name:m.mandal}));
   sortMandalStars(records);
-  records.forEach((x,i)=>x.serial=i+1);
-  const fullDist=(!pendingFilters.division&&!pendingFilters.mandal&&!absentFilter)?districtSnapshot.totals.find(x=>x.day===''&&x.round===publicRound&&x.subject===publicSubject):null;
-  const totalRs=fullDist
-    ? {avgPresent:fullDist.avgPresent!=null?Math.round(fullDist.avgPresent):null,high:fullDist.high,mid:fullDist.mid,low:fullDist.low}
-    : (hasAvg ? {avgPresent:sumAvgP,high:records.reduce((n,x)=>n+(x.high||0),0),mid:records.reduce((n,x)=>n+(x.mid||0),0),low:records.reduce((n,x)=>n+(x.low||0),0)} : {avgPresent:null,high:null,mid:null,low:null});
-  const totalRowObj=records.length?{
-    serial:'',mandal:'Total',enrolled:sumEnrolled,
-    avgPresent:totalRs.avgPresent,avgAbsent:fullDist&&fullDist.avgAbsent!=null?Math.round(fullDist.avgAbsent):(hasAvg?sumAvgA:null),
-    high:totalRs.high,mid:totalRs.mid,low:totalRs.low,
-    shine:fullDist?fullDist.shine:(sumApp?100*sumH/sumApp:null),
-    raise:fullDist?fullDist.raise:(sumApp?100*sumM/sumApp:null),
-    bloom:fullDist?fullDist.bloom:(sumApp?100*sumL/sumApp:null)
-  }:null;
-  const dateNote=publicDate?' Note: Exam date filter is available in full workbook mode; showing all dates for the selected round and subject.':'';
+  const totalRowObj=summary(active);
   return tools(absentFilterPicker(),btn('Mandal-wise Submission Report','go(21)','building'),btn('Reset filters','resetPending()','rotate-ccw'))+
-    info('Unique Total Enrollment: '+num(sumEnrolled)+' across '+num(selectedMandals.length)+' Mandals. Average Attendance, Average Absents, and star counts are integers. Percentages are calculated on Attendance only (excluding absentees). Sorted by Shining % descending, then Raising % descending.'+dateNote)+
+    info(num(totalRowObj.enrolled)+' enrolled across '+num(chosen.length)+' Mandals. Counts are averages per valid exam. Percentages use attendance only. Sorted by Shining %, then Raising %.')+
     table('Mandal-wise Star Rating Report',records,'serial mandal enrolled avgPresent avgAbsent high shine mid raise low bloom',totalRowObj)+
-    chart('Mandal-wise star distribution (sorted by Shining %)',records,'shine raise bloom','stack');
+    chart('Mandal-wise star distribution',records,'shine raise bloom','stack');
 }
 function publicDetails(title,subset=rows){
   const el=by('detail');
@@ -238,10 +222,10 @@ document.addEventListener('toggle',e=>{
   popup.querySelector('input').focus();
 },true);
 function districtDashboard(){
-  const data=districtSnapshot.totals.filter(x=>x.day===publicDate);
+  let data=districtSnapshot.totals.filter(x=>x.day===publicDate);
   const subjects=districtSnapshot.subjectOrder;
   const dates=A.unique(districtSnapshot.exams,'date');
-  const exams=districtSnapshot.totals.filter(x=>x.day&&x.round&&x.subject).map(x=>({...x,date:x.day})).filter(matchesExam);
+  let exams=districtSnapshot.totals.filter(x=>x.day&&x.round&&x.subject).map(x=>({...x,date:x.day})).filter(matchesExam);
   F=Object.fromEntries(filterKeys.map(k=>[k,[]]));
   F.district=['Ananthapuramu'];
   if(publicRound)F.round=[publicRound];
@@ -261,11 +245,19 @@ function districtDashboard(){
   by('title').textContent=pages[moduleId];
   by('context').textContent=(publicDate?examDate(publicDate):'From '+examDate(districtSnapshot.start))+' · '+(publicRound||'All rounds')+' · '+(publicSubject||'All subjects');
   by('stamp').textContent='Ananthapuramu District · Snapshot from '+new Date(districtSnapshot.date).toLocaleDateString('en-IN',{dateStyle:'long',timeZone:'Asia/Kolkata'});
+  const region=(pendingFilters.division||pendingFilters.mandal)&&!pendingFilters.school&&!pendingFilters.management;
+  if(region&&[0,1,2,3,4,5,17].includes(moduleId)){
+    const {aggregate}=regionData();
+    exams=exams.map(e=>({...aggregate(e.round,e.subject),date:e.date}));
+    data=data.filter(x=>(!publicRound||x.round===publicRound)&&(!publicSubject||x.subject===publicSubject)).map(x=>aggregate(x.round,x.subject));
+  }
   const matchSubject=x=>!publicSubject||x.subject===publicSubject;
   const bySubject=data.filter(x=>x.round===publicRound&&x.subject&&matchSubject(x)).sort(A.byExam).map(x=>({...x,_name:x.subject}));
   const byRound=data.filter(x=>x.round&&(!publicRound||x.round===publicRound)&&x.subject===publicSubject).sort((a,b)=>A.cmp(a.round,b.round)).map(x=>({...x,_name:x.round}));
   rows=data.filter(x=>x.round&&x.subject&&(!publicRound||x.round===publicRound)&&matchSubject(x)).sort(A.byExam);
   o=data.find(x=>x.round===publicRound&&x.subject===publicSubject);
+  const review=exams.find(x=>x.sent===1&&x.valid===0);
+  if(review)by('notice').textContent='Review '+examDate(review.date)+' '+review.subject+'. The only submission failed validation and is excluded from academic totals.';
   const scoped=Object.values(pendingFilters).some(Boolean);
   if(moduleId===19){
     const list=districtSnapshot.undated.filter(x=>(!publicRound||x.round===publicRound)&&(!publicSubject||x.subject===publicSubject)).sort(A.byExam);
@@ -281,7 +273,7 @@ function districtDashboard(){
     by('view').innerHTML=publicMandalStars();
     tables.forEach(paint);icons();jobs.forEach(draw);return;
   }
-  if([13,18,20].includes(moduleId)||scoped){
+  if([13,18,20].includes(moduleId)||(scoped&&!region)){
     by('view').innerHTML=publicRegister();
     tables.forEach(paint);icons();return;
   }
@@ -289,7 +281,7 @@ function districtDashboard(){
     by('view').innerHTML=info('No assessment matches this round and subject. Select a different subject or show all rounds.')+tools(btn('Show all rounds','showAllRounds()'));
     icons();return;
   }
-  if(o.valid<10)by('notice').textContent='Academic figures hidden for fewer than 10 valid submissions.';
+  if(!review&&!region&&o.valid<10)by('notice').textContent='Academic figures hidden for fewer than 10 valid submissions.';
   comp={change:{}};
   const hero=cards('schools enrolled submission attendance').replace('class="cards"','class="cards hero"');
   const stars=()=>grid(chart('Star classification by subject',bySubject,'shine raise bloom','stack'),chart('Star ratings among attendees',[{...o,_name:'Stars'}],'shine raise bloom','pie')).replace('class="grid"','class="grid feature"');
@@ -312,8 +304,8 @@ function districtDashboard(){
 async function readWorkbook(file){
   if(!window.XLSX)throw Error('Excel reader unavailable. Reload the page.');
   if(!/\.xlsx$/i.test(file.name))throw Error('Choose a Microsoft Excel .xlsx workbook.');
-  const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true,sheets:['Master','List']});
-  const sheets=['Master','List'].map(name=>{
+  const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true,sheets:['Master','School Master','List']});
+  const sheets=['Master',wb.Sheets['School Master']?'School Master':'List'].map(name=>{
     if(!wb.Sheets[name])throw Error('Missing sheet named '+name+'.');
     return XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',raw:true}).map(row=>
       row.map(v=>v instanceof Date?[v.getFullYear(),String(v.getMonth()+1).padStart(2,'0'),String(v.getDate()).padStart(2,'0')].join('-'):v));

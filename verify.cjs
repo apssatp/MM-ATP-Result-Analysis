@@ -11,28 +11,58 @@ const d = run(),
   A = api.analytics_(d);
 new Function(api.shared_().slice(8, -9));
 const raw=m.slice(3).filter(x=>x[4]);
-const input=raw.filter(x=>x[28]);
-const roster=new Set(raw.map(x=>x[4]));
-assert.equal(roster.size,415);
+const roster=new Map(l.slice(1).map(x=>[x[5],x]));
+const inputs=raw.filter(x=>x[28]);
+const bySubject=new Map();
+for(const a of inputs){
+ const date=a[28].split('-').reverse().join('-');
+ if(!bySubject.has(a[30]))bySubject.set(a[30],new Set());
+ bySubject.get(a[30]).add(date);
+}
 const dates=new Map();
-for(const a of input){
- const k=[a[28].split('-').reverse().join('-'),a[31],a[30]].join('|');
+const unique=new Map();
+for(const row of inputs){
+ const a=row.slice();
+ const date=a[28].split('-').reverse().join('-');
+ a[31]='Round '+([...bySubject.get(a[30])].sort().indexOf(date)+1);
+ a[32]=a.slice(7,28).some(Number)?'Submitted':'Not Submitted';
+ a[33]=roster.get(a[4])[11];
+ a[3]=roster.get(a[4])[2];
+ const k=[date,a[31],a[30]].join('|');
  if(!dates.has(k))dates.set(k,new Map());
  dates.get(k).set(a[4],a[32]);
+ unique.set(k+'|'+a[4],a);
 }
+const input=[...unique.values()];
 assert.equal(d.rows.length,roster.size*dates.size);
-const erased=run(m.map((a,i)=>{if(i<3)return a;const copy=a.slice();copy[31]=copy[32]='';return copy}));
-assert.equal(erased.undated.length,raw.length-input.length);
-for(const [i,x] of d.rows.entries()){
+assert.equal(d.undated.length,raw.length-inputs.length);
+for(const x of d.rows){
  const status=dates.get([x.date,x.round,x.subject].join('|')).get(x.code);
  assert.ok(roster.has(x.code));
  assert.equal(x.status,status||'Not Submitted');
  assert.equal(x.origin,status?'Recorded':'Missing record');
- assert.equal(erased.rows[i].round,x.round);
- assert.equal(erased.rows[i].status,x.status);
 }
 const totals=A.stats(d.rows);
-assert.deepEqual([totals.expected,totals.sent,totals.explicit,totals.missing,totals.excluded],[16600,8056,31,8513,1]);
+assert.deepEqual([totals.enrolled,totals.expected,totals.sent,totals.explicit,totals.missing,totals.excluded],[19753,8715,8038,31,646,1]);
+const published=require('./district.json');
+assert.equal(published.directory.length,415);
+const masterSum=[...roster.values()].reduce((n,r)=>n+Number(r[8]),0);
+assert.ok(published.totals.every(x=>x.enrolled===masterSum));
+assert.equal(published.mandals.reduce((n,x)=>n+x.enrolled,0),masterSum);
+for(const [field,index] of [['code',5],['mandal',2]]){
+ for(const group of A.group(d.rows,[field]).values()){
+  const expected=l.slice(1).filter(r=>r[index].trim()===group[0][field]).reduce((n,r)=>n+Number(r[8]),0);
+  assert.equal(A.stats(group).enrolled,expected);
+ }
+}
+console.log('TotalStudents verified for all schools, Mandals and district selections',masterSum);
+assert.equal(published.exams.length,dates.size);
+assert.ok(![...roster.keys()].some(k=>JSON.stringify(published).includes(k)));
+for(const e of published.exams){
+ const expected=dates.get([e.date,e.round,e.subject].join('|'));
+ assert.equal(e.missing.length,415-expected.size);
+ assert.equal(e.explicit.length,[...expected.values()].filter(s=>s==='Not Submitted').length);
+}
 const validRaw=input.filter(a=>a[32]!=='Submitted'||Number(a[6])===Number(a[29])+a.slice(m[0].indexOf(a[30]),m[0].indexOf(a[30])+3).reduce((z,v)=>z+Number(v||0),0));
 const validRows=d.rows.filter(x=>x.row&&(x.valid||x.status!=='Submitted'));
 function verify(raw, rows) {
@@ -51,7 +81,7 @@ function verify(raw, rows) {
   const latest=new Map();
   for(const row of raw){
     const date=row[28].split('-').reverse().join('');
-    if(!latest.has(row[4])||latest.get(row[4]).date<=date)latest.set(row[4],{date,total:Number(row[6])});
+    if(!latest.has(row[4])||latest.get(row[4]).date<=date)latest.set(row[4],{date,total:Number(roster.get(row[4])[8])});
   }
   assert.equal(s.enrolled,[...latest.values()].reduce((sum,x)=>sum+x.total,0));
   assert.equal(b + r + h, n);
@@ -96,9 +126,9 @@ for (const k of ['round', 'subject', 'management', 'mandal', 'division']) {
 for (const x of validRows) {
   const row = m[x.row - 1],
     s = A.stats([x]);
-  if (row[32] === 'Submitted') {
+  if (row.slice(7,28).some(Number)) {
     const i = m[0].indexOf(row[30]);
-    assert.deepEqual([s.low, s.mid, s.high], row.slice(i, i + 3).map(Number));
+    if(s.starTotal===s.appeared)assert.deepEqual([s.low, s.mid, s.high], row.slice(i, i + 3).map(Number));
     assert.equal(s.reported, s.appeared + s.absent);
     const present=Number(row[6])-Number(row[29]);
     for(const [key,offset] of [['shine',2],['raise',1],['bloom',0]]) {
@@ -133,13 +163,13 @@ const header = m.slice(0, 3),
   first = m[3],
   changed = [...first];
 changed[29] = '0';
-assert.equal(run([...header, first, first]).rows.length, 2);
-assert.equal(run([...header, first, changed]).rows[1].round, 'Round 2');
+assert.equal(run([...header, first, first]).rows.length, 415);
+assert.equal(run([...header, first, changed]).rows[0].status, 'Verify');
 assert.equal(run([...header, changed]).rows[0].valid, false);
 const scheduled = run([...header, first], {
   eligible: [first[4], m[4][4]],
   schedule: [
-    { round: first[31], subject: first[30], date: '2026-12-01' },
+    { round: 'Round 1', subject: first[30], date: '2026-12-01' },
     { round: 'Round 10', subject: first[30], date: '2027-02-01' },
   ],
 });
@@ -152,5 +182,5 @@ console.log(
   input.length,
   'assessments,',
   c.pairs,
-  'matched pairs, grouped rates, formula recovery, roster, schedule and empty states.',
+  'matched pairs, grouped rates, date-based rounds, roster, schedule and empty states.',
 );

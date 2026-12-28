@@ -46,7 +46,7 @@ for(const xs of a.group(selected,['mandal','round','subject']).values()){
   ]);
 }
 const allowed='schools mandals enrolled exams coveredExams avgPresent avgAbsent submitted outstanding expected sent explicit missing pending submission pendingRate complete perfect valid excluded reported appeared absent starTotal low mid high above attendance absence shine raise bloom pass'.split(' ');
-const submissionOnly='schools mandals submitted outstanding expected sent explicit missing pending submission pendingRate complete valid excluded'.split(' ');
+const submissionOnly='schools enrolled mandals submitted outstanding expected sent explicit missing pending submission pendingRate complete valid excluded'.split(' ');
 const totals=[],exams=[];
 for(const day of ['',...a.unique(selected,'date')]){
  const daily=day?selected.filter(x=>x.date===day):selected;

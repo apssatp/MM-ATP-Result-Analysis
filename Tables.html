@@ -15,13 +15,13 @@ const labels = {
   schools: 'Schools',
   eligible: 'Eligible schools',
   mandals: 'Mandals',
-  enrolled: 'Unique enrolment',
+  enrolled: 'Total enrolment',
   exams: 'Exams conducted',
   submitted: 'Schools submitted',
   outstanding: 'Schools pending',
   complete: '100% submission',
   perfect: '100% attendance',
-  total: 'Enrolment',
+  total: 'Reported enrolment (Master G)',
   coveredExams: 'Exams with valid totals',
   avgPresent: 'Average Attendance',
   avgAbsent: 'Average Absents',
@@ -163,7 +163,7 @@ let tables = [],
   activeTable = -1;
 function table(title, rows, keys, total = null, detail = false) {
   const id = tables.length,
-    cols = Array.isArray(keys) ? keys : fields(keys);
+    cols = (Array.isArray(keys) ? keys : fields(keys)).filter(k=>k!=='rank');
   const t = { id, title, rows, cols, total, detail, page: 0, search: '', sort: '', dir: 1 };
   tables.push(t);
   if (!detail && activeTable < 0) activeTable = id;
@@ -371,7 +371,7 @@ function showPendingSchoolsList(title, list, statusLabel = 'Status') {
   tables = tables.filter((t) => !t.detail);
   by('dt').textContent = title;
   const cols = list.some((x) => x.subject)
-    ? ['serial', 'division', 'mandal', 'school', 'round', 'subject', 'status']
+    ? ['serial', 'division', 'mandal', 'school', 'date', 'round', 'subject', 'status']
     : ['serial', 'division', 'mandal', 'school', 'management'];
   if (statusLabel === 'Status' && !cols.includes('status') && list.some((x) => x.status)) cols.push('status');
   const rowsOut = list.map((x, i) => ({ ...x, serial: i + 1 }));

@@ -17,11 +17,12 @@ function prepare_(master, list, today, c) {
   };
   const header = master[0],
     bands = new Map();
+  const official=norm(list[0]?.[8])==="totalstudents";
   if (
     !header ||
     !list.length ||
-    [4, 6, 28, 29, 30, 31, 32, 33].map((i) => norm(header[i])).join('|') !==
-      'school code|total students|date|absenties|subject|round|submitted / not submitted|management' ||
+    [4, 6, 28, 29, 30].map((i) => norm(header[i])).join('|') !==
+      'school code|total students|date|absenties|subject' ||
     norm(list[0][5]) !== 'udise code'
   )
     throw Error('Source headings changed. Verify Master and List.');
@@ -52,14 +53,16 @@ function prepare_(master, list, today, c) {
     schedule = new Map();
   for (const a of list.slice(1)) {
     const code = str(a[5]);
+    if (official && code && (number(a[8])===null || number(a[8])<0 || directory.has(code)))
+      throw Error('Check School Master for duplicate codes or invalid TotalStudents values.');
     if (code)
       directory.set(code, {
         code,
         district: district(a[0]),
         mandal: str(a[2]),
         school: str(a[4]),
-        management: str(a[16] || a[7]),
-        total: number(a[9]),
+        management: str(official?a[11]:a[16] || a[7]),
+        total: number(official?a[8]:a[9]),
         division: '',
       });
   }
@@ -75,29 +78,40 @@ function prepare_(master, list, today, c) {
   const autoRoster = !eligible.size;
   const undated = [];
   const issue = (x, reason, fix) => issues.push({ ...x, reason, fix });
-  // Master AF4 counts real occurrences in sheet order, including zero-mark rows.
-  const occurrences = new Map();
+  // One chronological round per distinct subject date, regardless of school or input order.
+  const calendar=new Map(), divisions=new Map();
+  if(official && autoRoster)for(const code of directory.keys())eligible.add(code);
+  for(const row of master.slice(3)){
+    const code=str(row[4]);
+    if(!code || (eligible.size&&!eligible.has(code)))continue;
+    const d=date(row[28]),subject=norm(row[30]);
+    if(str(row[2]))divisions.set(norm(row[3]),str(row[2]));
+    if(!bands.has(subject)||!d||d<c.startDate)continue;
+    if(!calendar.has(subject))calendar.set(subject,new Set());
+    calendar.get(subject).add(d);
+  }
+  for(const [subject,days] of calendar)
+    calendar.set(subject,new Map([...days].sort().map((d,i)=>[d,'Round '+(i+1)])));
+  for(const ref of directory.values())ref.division=divisions.get(norm(ref.mandal))||'';
   master.slice(3).forEach((a, j) => {
     if (!a.slice(1).some((v) => str(v))) return;
     const code = str(a[4]),
       ref = directory.get(code),
       b = bands.get(norm(a[30]));
-    const occurrenceKey = JSON.stringify([code,norm(a[30])]);
-    const occurrence = (occurrences.get(occurrenceKey)||0)+1;
-    if(code) occurrences.set(occurrenceKey,occurrence);
     const markTotal = a.slice(7,28).reduce((sum,v)=>sum+Number(v||0),0);
     const x = {
       row: j + 4,
       code,
       district: district(a[1] || ref?.district),
       division: str(a[2]),
-      mandal: str(a[3] || ref?.mandal),
-      school: str(a[5] || ref?.school),
-      management: str(a[33] || ref?.management),
+      mandal: str(ref?.mandal || a[3]),
+      school: str(ref?.school || a[5]),
+      management: str(ref?.management || a[33] || a[31]),
+      rosterTotal:official?ref?.total:null,
       total: number(a[6]),
       date: date(a[28]),
       subject: b?.name || str(a[30]),
-      round: code ? 'Round '+occurrence : '',
+      round: calendar.get(norm(a[30]))?.get(date(a[28])) || 'Undated',
       absent: number(a[29]),
       eligible: eligible.has(code),
     };
@@ -106,11 +120,10 @@ function prepare_(master, list, today, c) {
     if (!code) check('Missing school code', 'Check List F');
     else if (!ref) check('Code missing from List', 'Verify UDISE');
     if (!str(a[3])) check('Missing Mandal', 'Verify Master D');
-    if (!str(a[33])) check('Missing management', 'Verify Master AH');
+    if (!x.management) check('Missing management', 'Verify School Master L');
     if (ref && ref.total !== x.total && !schools.has(code))
-      check('List enrolment differs (school check)', 'Verify cohort in List J (' + ref.total + ')');
+      check('Roster enrolment differs', 'Compare Master G against School Master TotalStudents (' + ref.total + ')');
     if (!b) check('Invalid subject', 'Verify AE and marks headers');
-    if (round(a[31])!==x.round) check('Round recalculated', 'Verify AF against school and subject sequence');
     if (!x.date) check('Missing or invalid date', 'Verify AC');
     if (code) {
       const old = schools.get(code);
@@ -123,21 +136,20 @@ function prepare_(master, list, today, c) {
     // Master AG4 uses the complete H:AB row, independent of attendance validation.
     const status = !str(a[0]) || !Number.isFinite(markTotal) ? 'verify' :
       markTotal===0 ? 'not submitted' : 'submitted';
-    if(norm(a[32])!==status) check('Submission recalculated','Verify AG against H:AB');
     x.status =
       status === 'submitted' ? 'Submitted' : status === 'not submitted' ? 'Not Submitted' : 'Verify';
-    if (x.status === 'Verify') check('Unknown submission status', 'Verify AG');
+    if (x.status === 'Verify') check('Unknown submission status', 'Verify marks');
     if (t && x.date && x.date !== t.date) check('Date differs from schedule', 'Check AC and schedule');
     if (x.date > today || t?.date > today || (explicitSchedule && !t && x.date)) {
       if (x.status === 'Submitted') check('Submission outside schedule', 'Verify date and schedule');
       x.status = 'Not yet scheduled';
     }
-    if (!code || !x.round || !b) return;
+    if (!code || !b || (official && !eligible.has(code))) return;
     if(!x.date){
       undated.push({...x,date:'Undated',expected:false,valid:false,origin:'Date missing'});
       return;
     }
-    if(!explicitSchedule && x.date<=today && (autoRoster||eligible.has(code))){
+    if(!explicitSchedule && x.date<=today && ((autoRoster&&!official)||eligible.has(code))){
       schedule.set(examId,{round:x.round,subject:x.subject,date:x.date});
     }
     x.origin='Recorded';
@@ -195,7 +207,7 @@ function prepare_(master, list, today, c) {
     } else records.set(id, x);
   });
   // Construct the complete school x exam grid only after reading every Master row.
-  if(autoRoster)for(const [code,s] of schools)if(s.district==='Ananthapuramu')eligible.add(code);
+  if(autoRoster&&!official)for(const [code,s] of schools)if(s.district==='Ananthapuramu')eligible.add(code);
   const confirmed=!!(eligible.size&&schedule.size);
   for(const x of records.values())x.eligible=eligible.has(x.code);
   const roster=[];
@@ -213,6 +225,7 @@ function prepare_(master, list, today, c) {
         management,
         total,
         code,
+        rosterTotal:official?directory.get(code)?.total:null,
         ...t,
         eligible: true,
         valid: false,

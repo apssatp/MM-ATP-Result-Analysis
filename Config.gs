@@ -3,7 +3,7 @@ const CONFIG = {
   zone: 'Asia/Kolkata',
   ttl: 300,
   startDate:'2026-12-01',
-  // Empty arrays derive the roster and dated exams from Master. Overrides must be complete.
+  // Empty arrays derive the roster from School Master and dated exams from Master. Overrides must be complete.
   eligible: [], // UDISE strings
   schedule: [], // objects with round, subject and date (YYYY-MM-DD)
   targets: { submission: 100, attendance: 98, absence: 2, shine: 60, raise: 35, bloom: 5, pass: 95 },
