@@ -2,6 +2,11 @@
 SSC Academic Performance & Monitoring Dashboard  
 School Education Department · Ananthapuramu District, Andhra Pradesh
 
+## GitHub Pages
+Open https://apssatp.github.io/MM-ATP-Result-Analysis/ and select an authorised Excel export with Master and List. This browser-only version uses an in-memory workbook. To refresh, open a newer export. No workbook or spreadsheet ID is published. For live Sheets access deploy the Apps Script version below.
+
+After dashboard source changes run `npm ci --ignore-scripts` and `node build-pages.cjs`, then commit the generated lowercase index.html. Publish the main branch root on GitHub Pages.
+
 ## Local preview
 For a fresh clone, install Node.js and run `npm.cmd ci --ignore-scripts`. Export the authorised source as an Excel workbook to a private folder outside Git. Use `node snapshot.cjs "path-to-workbook.xlsx"` to prepare .local/snapshot.json. Restart the server after importing a newer copy.
 
@@ -9,7 +14,7 @@ Open http://127.0.0.1:8727/ on this PC. If the server is stopped, run `node prev
 
 ## Create the Apps Script project
 1. Sign in with an authorised Google Workspace account that can read the source workbook. Create a standalone project at https://script.google.com/home and name it Mission March 2027.
-2. Replace the starter Code.gs. Use **+ → Script** for Config, DataService, Analytics and Reports. Use **+ → HTML** for Index, Styles, JavaScript, Charts, Tables and Export. Enter the base names only. Paste each file in full, retaining its script or style tags. Names and case matter.
+2. Replace the starter Code.gs. Use **+ → Script** for Config, DataService, Analytics and Reports. Use **+ → HTML** for Index, Styles, JavaScript, Charts, Tables and Export. For Index use apps-script/Index.html, never the generated root index.html. Enter the base names only. Paste each file in full, retaining its script or style tags. Names and case matter.
 3. Under Project Settings → Script properties add SPREADSHEET_ID and set it to the workbook ID between /d/ and /edit in its URL. Under Project Settings show the appsscript.json manifest. Replace its contents with the included manifest. Save. The script uses V8, IST and SpreadsheetApp.openById. The Sheets permission is broad because SpreadsheetApp requires it. There are no sheet writes. Give dashboard users viewer access to the workbook where appropriate. No Drive, Gmail, password, or API key is required.
 4. In Code.gs run **verifyLive_** and grant access. Inspect the execution log for summary totals. If the editor does not list private functions, run loadDashboard with no arguments. Source errors should be resolved before deployment. Do not alter source headings to fit the app.
 5. Select **Deploy → New deployment → Web app**. Execute as **User accessing the web app**. Limit access to the intended organisation or only yourself for testing. Do not publish anonymously or execute as owner. Every user must be authorised to view the full source. The app reads the workbook on each user session, caches per user for five minutes and sends all normalised school assessments to that authorised browser. Filters are not an access boundary. If the workbook has broad link sharing, restrict the web app separately and review sharing with its owner before rollout.

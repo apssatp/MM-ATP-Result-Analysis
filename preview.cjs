@@ -24,7 +24,7 @@ function html() {
       }),
     )
     .join('');
-  return read('Index.html')
+  return read('apps-script/Index.html')
     .replace('<head>', '<head><meta name="viewport" content="width=device-width,initial-scale=1">')
     .replace(/<link .*googleapis.*>/, '<style>' + fonts + '</style>')
     .replace(/https:\/\/cdn.jsdelivr.net\/npm\/([^@]+)@[^/]+\/([^"]+)/g, (_, pkg, file) => {

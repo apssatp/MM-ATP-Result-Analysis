@@ -1,0 +1,60 @@
+<style>
+#start{display:none}
+.welcome main,.welcome aside{display:none}
+.welcome #start{display:block}
+.welcome{background:#f4f7fb}
+.mast{background:#0b2749;color:white;border-bottom:4px solid #dca547}
+.wrap{width:min(1060px,90%);margin:auto}
+.mast .wrap{display:flex;align-items:center;gap:16px;padding:24px 0}
+.mast svg{width:40px;height:40px}
+.mast b{letter-spacing:.8px;font-size:17px}
+.mast small{color:#cedef2}
+.mast span{margin-left:auto;color:#e1edfa}
+.opening{padding:clamp(40px,9vh,105px) 0;display:grid;grid-template-columns:1.1fr 1fr;gap:7%;align-items:center}
+.opening h1{font-size:clamp(30px,4vw,46px);line-height:1.14;letter-spacing:-1.2px;margin:14px 0 20px}
+.opening p{font-size:16px;line-height:1.65;color:#49627b}
+.opening .panel{padding:clamp(21px,3vw,36px);box-shadow:0 9px 24px #1237560a}
+.opening h2{font-size:22px;margin-bottom:10px}
+.opening button{margin:22px 0 15px;min-height:48px;width:100%;font-size:16px}
+.opening .line{font-size:13px;color:#12614c;flex-wrap:nowrap}
+#feedback{color:#9c3138;margin-top:14px}
+#feedback:empty{display:none}
+@media(max-width:760px){.opening{display:block;padding:34px 0}.mast span{display:none}.opening .panel{margin-top:25px}}
+</style>
+<input type="file" id="bookInput" accept=".xlsx" hidden>
+<div id="start">
+<div class="mast"><div class="wrap"><i data-lucide="graduation-cap"></i><div><b>MISSION MARCH – 2027</b><small>School Education Department</small></div><span>Ananthapuramu District, Andhra Pradesh</span></div></div>
+<div class="wrap opening">
+<div><strong>Ananthapuramu District</strong><h1>SSC Academic Performance &amp; Monitoring Dashboard</h1>
+<p>Review attendance, submission status and learning progress across schools, Mandals and assessment rounds.</p></div>
+<div class="panel"><h2>Open assessment data</h2><p>In Google Sheets, choose <b>File → Download → Microsoft Excel (.xlsx)</b>. Select the downloaded workbook containing the Master and List sheets.</p>
+<button class="primary" id="pickBook" onclick="by('bookInput').click()"><i data-lucide="folder-open"></i>Choose Excel workbook</button>
+<div class="line"><i data-lucide="shield-check"></i>Your workbook stays in this browser tab.</div>
+<div id="feedback" role="status"></div></div></div>
+</div>
+<script>
+function initWorkbook(){
+  by('bookInput').onchange=async e=>{
+    const file=e.target.files[0];
+    e.target.value='';
+    if(!file||busy)return;
+    by('feedback').textContent='Checking workbook…';
+    by('pickBook').disabled=true;
+    load(file);
+  };
+  if(!window.XLSX)by('feedback').textContent='The Excel reader could not load. Check your network and reload the page.';
+}
+async function readWorkbook(file){
+  if(!window.XLSX)throw Error('Excel reader unavailable. Reload the page.');
+  if(!/\.xlsx$/i.test(file.name))throw Error('Choose a Microsoft Excel .xlsx workbook.');
+  const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true,sheets:['Master','List']});
+  const sheets=['Master','List'].map(name=>{
+    if(!wb.Sheets[name])throw Error('Missing sheet named '+name+'.');
+    return XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',raw:true}).map(row=>
+      row.map(v=>v instanceof Date?[v.getFullYear(),String(v.getMonth()+1).padStart(2,'0'),String(v.getDate()).padStart(2,'0')].join('-'):v));
+  });
+  const today=new Date(Date.now()+19800000).toISOString().slice(0,10);
+  const data=prepare_(sheets[0],sheets[1],today,CONFIG);
+  return JSON.stringify({...data,time:Date.now()});
+}
+</script>
