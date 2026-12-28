@@ -42,8 +42,8 @@ function html() {
         `\nconst google={script:{run:{withFailureHandler(f){this.fail=f;return this},withSuccessHandler(f){this.done=f;return this},loadDashboard(){fetch('/assessments').then(r=>{if(!r.ok)throw Error('Snapshot unavailable');return r.text()}).then(this.done).catch(this.fail)}}}};</script>`,
     )
     .replace(
-      'School Education Department ·',
-      'Local preview · private snapshot · School Education Department ·',
+      '<div id="stamp">',
+      '<small>Local preview · private snapshot</small><div id="stamp">',
     );
 }
 http
