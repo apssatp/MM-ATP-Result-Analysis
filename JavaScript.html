@@ -103,6 +103,11 @@ function load(force = false) {
         const first = !D;
         D = JSON.parse(json);
         A = analytics_(D);
+        for(const r of [...D.rows,...D.issues])r.schoolKey=r.school+' · '+r.code;
+        if(F.school?.length)F.school=F.school.map(name=>{
+          const matches=A.unique(D.rows.filter(r=>r.school===name&&(!F.mandal.length||F.mandal.includes(r.mandal))&&(!F.management.length||F.management.includes(r.management))),'schoolKey');
+          return matches.length===1?matches[0]:name;
+        });
         rounds = A.unique(
           D.rows.filter((x) => x.status !== 'Not yet scheduled'),
           'round',
@@ -138,7 +143,7 @@ function match(x, skip = []) {
     (k) =>
       !F[k].length ||
       skip.includes(k) ||
-      (k === 'star' ? x.valid && F.star.some((s) => x[s] > 0) : F[k].includes(x[k])),
+      (k === 'star' ? x.valid && F.star.some((s) => x[s] > 0) : F[k].includes(k==='school'?x.schoolKey:x[k])),
   );
 }
 function options(k) {
@@ -147,7 +152,7 @@ function options(k) {
   const skip = local.includes(k)
     ? [...local.slice(local.indexOf(k)), ...filterKeys.slice(6)]
     : filterKeys.slice(filterKeys.indexOf(k));
-  const values=A.unique(D.rows.filter(x=>match(x,skip)),k);
+  const values=A.unique(D.rows.filter(x=>match(x,skip)),k==='school'?'schoolKey':k);
   // Keep an incompatible selection visible so a zero-result filter never silently broadens.
   for(const v of F[k])if(!values.includes(v))values.push(v);
   return values;
@@ -160,7 +165,7 @@ function cleanFilters() {
 function filters(open) {
   by('filters').classList.toggle('more', more);
   by('filters').innerHTML =
-    (more ? filterKeys : filterKeys.filter(k=>['mandal','management','round','subject'].includes(k)||(F[k].length && !(k==='district' && F[k].join()==='Ananthapuramu'))))
+    (more ? filterKeys : filterKeys.filter(k=>['mandal','management','school','round','subject'].includes(k)||(F[k].length && !(k==='district' && F[k].join()==='Ananthapuramu'))))
       .map((k) => {
         const a = options(k);
         return (
@@ -185,7 +190,7 @@ function filters(open) {
                 "'," +
                 i +
                 ')">' +
-                esc(labels[v] || v) +
+                (k==='school'?esc(v.split(' · ').slice(0,-1).join(' · ')||v)+' <small>'+esc(v.split(' · ').at(-1))+'</small>':esc(labels[v] || v)) +
                 '</label>',
             )
             .join('') +
@@ -197,6 +202,8 @@ function filters(open) {
     btn('Reset', 'reset()', 'rotate-ccw') +
     btn('Clear all', 'reset(true)')+
     (quick?btn(quick+' ×',"quick='';render()"):'');
+  for(const key of filterKeys)by('f'+key)?.classList.toggle('selected',!!F[key].length);
+  if(by('fschool'))by('fschool').querySelector('input').placeholder='School name or UDISE';
   document.querySelectorAll('#filters details').forEach(
     (d) =>
       (d.ontoggle = () => {

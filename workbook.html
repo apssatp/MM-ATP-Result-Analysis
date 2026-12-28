@@ -29,6 +29,18 @@ function resetPending(){
   for(const key of Object.keys(pendingFilters))pendingFilters[key]='';
   render();
 }
+function schoolMenu(){
+  const schools=A.unique(districtSnapshot.notSubmitted.filter(x=>
+    (!pendingFilters.mandal||x.mandal===pendingFilters.mandal)&&
+    (!pendingFilters.management||x.management===pendingFilters.management)
+  ),'school');
+  if(pendingFilters.school&&!schools.includes(pendingFilters.school))schools.unshift(pendingFilters.school);
+  return '<details id="fschool"><summary>School <span>'+esc(pendingFilters.school||'All')+'</span></summary>'+
+    '<div class="pop"><div class="line"><input style="width:70%" aria-label="Search School" type="search" placeholder="Search school name" oninput="findChoice(this)">'+
+    btn('All','changePublic("school","")')+'</div><small>Public list · Schools marked Not Submitted across all rounds</small>'+
+    '<div class="choices">'+schools.map(s=>'<label><input type="radio" name="schoolChoice" value="'+esc(s)+'" '+(pendingFilters.school===s?'checked':'')+' onchange="changePublic(&quot;school&quot;,this.value)">'+esc(s)+'</label>').join('')+
+    '</div></div></details>';
+}
 function publicPending(selectScope){
   let list=districtSnapshot.notSubmitted.filter(x=>(!publicRound||publicRound===x.round)&&(!publicSubject||publicSubject===x.subject));
   let controls=selectScope('round',rounds,publicRound,'All rounds')+
@@ -36,13 +48,14 @@ function publicPending(selectScope){
   for(const k of Object.keys(pendingFilters)){
     const values=A.unique(list,k);
     if(pendingFilters[k]&&!values.includes(pendingFilters[k]))values.push(pendingFilters[k]);
-    controls+=selectScope(k,values,pendingFilters[k],{mandal:'All Mandals',management:'All managements',school:'All schools'}[k]);
+    controls+=k==='school'?schoolMenu():selectScope(k,values,pendingFilters[k],{mandal:'All Mandals',management:'All managements',school:'All schools'}[k]);
     if(pendingFilters[k]){
       F[k]=[pendingFilters[k]];
       list=list.filter(x=>x[k]===pendingFilters[k]);
     }
   }
   by('filters').innerHTML=controls+btn('Clear filters','resetPending()','rotate-ccw');
+  if(!list.length&&publicRound)by('filters').insertAdjacentHTML('beforeend',btn('Show all rounds','showAllRounds()','history'));
   const schools=[...A.group(list,['school','mandal','management']).values()].map(a=>({
     ...a[0],subject:A.unique(a,'subject').join(', '),round:A.unique(a,'round').join(', ')
   }));
@@ -64,6 +77,12 @@ function publicDetails(title,subset=rows){
   by('dv').innerHTML=table('District assessment totals',subset,'round subject schools sent expected submission '+academic,total,true);
   paint(tables.at(-1));icons();el.showModal();
 }
+document.addEventListener('toggle',e=>{
+  if(!D?.publicOnly||e.target.id!=='fschool'||!e.target.open)return;
+  const popup=e.target.querySelector('.pop');
+  popup.style.left=Math.min(0,innerWidth-e.target.getBoundingClientRect().left-popup.offsetWidth-14)+'px';
+  popup.querySelector('input').focus();
+},true);
 function districtDashboard(){
   const data=districtSnapshot.totals;
   const subjects=A.unique(data.filter(x=>x.round===publicRound),'subject');
@@ -73,7 +92,7 @@ function districtDashboard(){
   if(publicRound)F.round=[publicRound];
   if(publicSubject)F.subject=[publicSubject];
   const selectScope=(key,values,value,all)=>'<select aria-label="'+labels[key]+'" onchange="changePublic(\''+key+'\',this.value)">'+['',...values].map(v=>'<option value="'+esc(v)+'" '+(value===v?'selected':'')+'>'+esc(v||all)+'</option>').join('')+'</select>';
-  by('filters').innerHTML=selectScope('round',rounds,publicRound,'All rounds')+selectScope('subject',subjects,publicSubject,'All subjects')+btn('Reset','barBase=barRound=publicSubject="";publicRound=rounds.at(-1);render()','rotate-ccw');
+  by('filters').innerHTML=selectScope('round',rounds,publicRound,'All rounds')+selectScope('subject',subjects,publicSubject,'All subjects')+schoolMenu()+btn('Reset','barBase=barRound=publicSubject="";publicRound=rounds.at(-1);render()','rotate-ccw');
   const menu=[0,1,2,3,4,5,13,17];
   by('nav').innerHTML=menu.map(i=>(i===0?'<small>Monitoring</small>':i===4?'<small>Performance</small>':i===17?'<small>Reports</small>':'')+btn(pages[i],'go('+i+')',symbols[i],moduleId===i?'on':'')).join('');
   by('notice').textContent='';

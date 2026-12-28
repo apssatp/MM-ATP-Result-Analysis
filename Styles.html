@@ -728,7 +728,7 @@ h2 {
     font-size: 12px;
     min-height: 31px;
   }
-  #filters:not(.more) details:nth-child(-n + 2) {
+  #filters:not(.more) :is(#fmandal,#fmanagement):not(.selected) {
     display: none;
   }
   .hero .card {
@@ -816,4 +816,13 @@ td:first-child {
 @media(max-width:650px){.starChart{scroll-margin-top:130px}.starChart h2{font-size:15px}.starChart small{font-size:12px}}
 .comparison-bars{container-type:inline-size}
 @container(max-width:790px){.comparison-bars .chart{min-height:var(--barHeight)}}
+#fschool .pop{width:min(395px,92vw)}
+#fschool .choices label{font-size:13px;padding:7px 4px;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}
+#fschool .choices label:hover{background:#eef5ff}
+#fschool .choices small{margin-left:auto;white-space:nowrap;font-size:11px}
+#fschool summary span{max-width:min(190px,41vw)}
+#fschool .pop>small{padding:8px 0}
+#fschool .choices label:has(input:checked){background:#e6f1ff}
+#fschool[open]{z-index:6}
+@media(max-width:650px){#fschool .pop{top:15vh}}
 </style>

@@ -27,6 +27,8 @@ Star counts are per-exam averages. The app rounds their combined total to the ne
 
 The direct Not Submitted Schools link starts with all rounds. In-app navigation retains the current filters. Counts reflect only explicit non-submissions. Choose a round, subject, Mandal or management, or use More filters for school code, school and division. Search and export the filtered school or assessment list. Missing scheduled assessments are listed separately.
 
+The main School filter searches by school name or UDISE in workbook mode. Public search lists only schools marked Not Submitted, with results restricted to the selected round and subject.
+
 ## Scope, assumptions and configuration
 - Average present and average absent are the summed headcounts divided by the number of distinct round–subject exams with valid submissions. Each exam has equal weight. The two averages can sum to less than unique enrolment because submission coverage varies by exam. Attendance rates still use total appearances divided by reported student-assessments. Star rates use appearances only.
 - Subject-wise round comparison shows Shining share by default. Choose the two rounds and a metric. The public chart uses all available district records. The private Round Comparison view also supports matching the same schools per subject.

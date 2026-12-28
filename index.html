@@ -735,7 +735,7 @@ h2 {
     font-size: 12px;
     min-height: 31px;
   }
-  #filters:not(.more) details:nth-child(-n + 2) {
+  #filters:not(.more) :is(#fmandal,#fmanagement):not(.selected) {
     display: none;
   }
   .hero .card {
@@ -823,6 +823,15 @@ td:first-child {
 @media(max-width:650px){.starChart{scroll-margin-top:130px}.starChart h2{font-size:15px}.starChart small{font-size:12px}}
 .comparison-bars{container-type:inline-size}
 @container(max-width:790px){.comparison-bars .chart{min-height:var(--barHeight)}}
+#fschool .pop{width:min(395px,92vw)}
+#fschool .choices label{font-size:13px;padding:7px 4px;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}
+#fschool .choices label:hover{background:#eef5ff}
+#fschool .choices small{margin-left:auto;white-space:nowrap;font-size:11px}
+#fschool summary span{max-width:min(190px,41vw)}
+#fschool .pop>small{padding:8px 0}
+#fschool .choices label:has(input:checked){background:#e6f1ff}
+#fschool[open]{z-index:6}
+@media(max-width:650px){#fschool .pop{top:15vh}}
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js" crossorigin="anonymous" integrity="sha384-pPi0zxBAoDu6+JXW/C68UZLvBUUtU+7zonhif43rqj7pxsGyqyqzcian2Rj37Rss"></script>
@@ -861,6 +870,18 @@ function resetPending(){
   for(const key of Object.keys(pendingFilters))pendingFilters[key]='';
   render();
 }
+function schoolMenu(){
+  const schools=A.unique(districtSnapshot.notSubmitted.filter(x=>
+    (!pendingFilters.mandal||x.mandal===pendingFilters.mandal)&&
+    (!pendingFilters.management||x.management===pendingFilters.management)
+  ),'school');
+  if(pendingFilters.school&&!schools.includes(pendingFilters.school))schools.unshift(pendingFilters.school);
+  return '<details id="fschool"><summary>School <span>'+esc(pendingFilters.school||'All')+'</span></summary>'+
+    '<div class="pop"><div class="line"><input style="width:70%" aria-label="Search School" type="search" placeholder="Search school name" oninput="findChoice(this)">'+
+    btn('All','changePublic("school","")')+'</div><small>Public list · Schools marked Not Submitted across all rounds</small>'+
+    '<div class="choices">'+schools.map(s=>'<label><input type="radio" name="schoolChoice" value="'+esc(s)+'" '+(pendingFilters.school===s?'checked':'')+' onchange="changePublic(&quot;school&quot;,this.value)">'+esc(s)+'</label>').join('')+
+    '</div></div></details>';
+}
 function publicPending(selectScope){
   let list=districtSnapshot.notSubmitted.filter(x=>(!publicRound||publicRound===x.round)&&(!publicSubject||publicSubject===x.subject));
   let controls=selectScope('round',rounds,publicRound,'All rounds')+
@@ -868,13 +889,14 @@ function publicPending(selectScope){
   for(const k of Object.keys(pendingFilters)){
     const values=A.unique(list,k);
     if(pendingFilters[k]&&!values.includes(pendingFilters[k]))values.push(pendingFilters[k]);
-    controls+=selectScope(k,values,pendingFilters[k],{mandal:'All Mandals',management:'All managements',school:'All schools'}[k]);
+    controls+=k==='school'?schoolMenu():selectScope(k,values,pendingFilters[k],{mandal:'All Mandals',management:'All managements',school:'All schools'}[k]);
     if(pendingFilters[k]){
       F[k]=[pendingFilters[k]];
       list=list.filter(x=>x[k]===pendingFilters[k]);
     }
   }
   by('filters').innerHTML=controls+btn('Clear filters','resetPending()','rotate-ccw');
+  if(!list.length&&publicRound)by('filters').insertAdjacentHTML('beforeend',btn('Show all rounds','showAllRounds()','history'));
   const schools=[...A.group(list,['school','mandal','management']).values()].map(a=>({
     ...a[0],subject:A.unique(a,'subject').join(', '),round:A.unique(a,'round').join(', ')
   }));
@@ -896,6 +918,12 @@ function publicDetails(title,subset=rows){
   by('dv').innerHTML=table('District assessment totals',subset,'round subject schools sent expected submission '+academic,total,true);
   paint(tables.at(-1));icons();el.showModal();
 }
+document.addEventListener('toggle',e=>{
+  if(!D?.publicOnly||e.target.id!=='fschool'||!e.target.open)return;
+  const popup=e.target.querySelector('.pop');
+  popup.style.left=Math.min(0,innerWidth-e.target.getBoundingClientRect().left-popup.offsetWidth-14)+'px';
+  popup.querySelector('input').focus();
+},true);
 function districtDashboard(){
   const data=districtSnapshot.totals;
   const subjects=A.unique(data.filter(x=>x.round===publicRound),'subject');
@@ -905,7 +933,7 @@ function districtDashboard(){
   if(publicRound)F.round=[publicRound];
   if(publicSubject)F.subject=[publicSubject];
   const selectScope=(key,values,value,all)=>'<select aria-label="'+labels[key]+'" onchange="changePublic(\''+key+'\',this.value)">'+['',...values].map(v=>'<option value="'+esc(v)+'" '+(value===v?'selected':'')+'>'+esc(v||all)+'</option>').join('')+'</select>';
-  by('filters').innerHTML=selectScope('round',rounds,publicRound,'All rounds')+selectScope('subject',subjects,publicSubject,'All subjects')+btn('Reset','barBase=barRound=publicSubject="";publicRound=rounds.at(-1);render()','rotate-ccw');
+  by('filters').innerHTML=selectScope('round',rounds,publicRound,'All rounds')+selectScope('subject',subjects,publicSubject,'All subjects')+schoolMenu()+btn('Reset','barBase=barRound=publicSubject="";publicRound=rounds.at(-1);render()','rotate-ccw');
   const menu=[0,1,2,3,4,5,13,17];
   by('nav').innerHTML=menu.map(i=>(i===0?'<small>Monitoring</small>':i===4?'<small>Performance</small>':i===17?'<small>Reports</small>':'')+btn(pages[i],'go('+i+')',symbols[i],moduleId===i?'on':'')).join('');
   by('notice').textContent='';
@@ -2641,6 +2669,11 @@ function load(force = false) {
         const first = !D; if(D?.publicOnly){barBase=barRound=quick=""; more=true;}
         D = JSON.parse(json);
         A = analytics_(D);
+        for(const r of [...D.rows,...D.issues])r.schoolKey=r.school+' · '+r.code;
+        if(F.school?.length)F.school=F.school.map(name=>{
+          const matches=A.unique(D.rows.filter(r=>r.school===name&&(!F.mandal.length||F.mandal.includes(r.mandal))&&(!F.management.length||F.management.includes(r.management))),'schoolKey');
+          return matches.length===1?matches[0]:name;
+        });
         rounds = A.unique(
           D.rows.filter((x) => x.status !== 'Not yet scheduled'),
           'round',
@@ -2675,7 +2708,7 @@ function match(x, skip = []) {
     (k) =>
       !F[k].length ||
       skip.includes(k) ||
-      (k === 'star' ? x.valid && F.star.some((s) => x[s] > 0) : F[k].includes(x[k])),
+      (k === 'star' ? x.valid && F.star.some((s) => x[s] > 0) : F[k].includes(k==='school'?x.schoolKey:x[k])),
   );
 }
 function options(k) {
@@ -2684,7 +2717,7 @@ function options(k) {
   const skip = local.includes(k)
     ? [...local.slice(local.indexOf(k)), ...filterKeys.slice(6)]
     : filterKeys.slice(filterKeys.indexOf(k));
-  const values=A.unique(D.rows.filter(x=>match(x,skip)),k);
+  const values=A.unique(D.rows.filter(x=>match(x,skip)),k==='school'?'schoolKey':k);
   // Keep an incompatible selection visible so a zero-result filter never silently broadens.
   for(const v of F[k])if(!values.includes(v))values.push(v);
   return values;
@@ -2697,7 +2730,7 @@ function cleanFilters() {
 function filters(open) {
   by('filters').classList.toggle('more', more);
   by('filters').innerHTML =
-    (more ? filterKeys : filterKeys.filter(k=>['mandal','management','round','subject'].includes(k)||(F[k].length && !(k==='district' && F[k].join()==='Ananthapuramu'))))
+    (more ? filterKeys : filterKeys.filter(k=>['mandal','management','school','round','subject'].includes(k)||(F[k].length && !(k==='district' && F[k].join()==='Ananthapuramu'))))
       .map((k) => {
         const a = options(k);
         return (
@@ -2722,7 +2755,7 @@ function filters(open) {
                 "'," +
                 i +
                 ')">' +
-                esc(labels[v] || v) +
+                (k==='school'?esc(v.split(' · ').slice(0,-1).join(' · ')||v)+' <small>'+esc(v.split(' · ').at(-1))+'</small>':esc(labels[v] || v)) +
                 '</label>',
             )
             .join('') +
@@ -2734,6 +2767,8 @@ function filters(open) {
     btn('Reset', 'reset()', 'rotate-ccw') +
     btn('Clear all', 'reset(true)')+
     (quick?btn(quick+' ×',"quick='';render()"):'');
+  for(const key of filterKeys)by('f'+key)?.classList.toggle('selected',!!F[key].length);
+  if(by('fschool'))by('fschool').querySelector('input').placeholder='School name or UDISE';
   document.querySelectorAll('#filters details').forEach(
     (d) =>
       (d.ontoggle = () => {
