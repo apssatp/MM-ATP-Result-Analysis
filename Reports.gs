@@ -1,6 +1,6 @@
 function review_(te, o, rounds, subjects, managers, ranked, schools, c, d, scope) {
   const n = (x) => (x == null ? 'N/A' : x.toLocaleString('en-IN'));
-  const avg = x=>x==null?'N/A':x.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const avg = x=>x==null?'N/A':Math.round(x).toLocaleString('en-IN');
   const p = (x) => (x == null ? 'N/A' : x.toFixed(2) + '%');
   const list = (a, f) => (a.length ? a.map(f).join(', ') : '—');
   const worst = ranked

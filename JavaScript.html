@@ -18,9 +18,14 @@ const pages = [
   'Data Validation',
   'Collector Review Report',
   'Download Reports',
+  'School Directory',
+  'Undated Review',
+  'Submission Table Report',
+  'Mandal-wise Submission Report',
+  'Mandal-wise Star Rating Report',
 ];
 const symbols = fields(
-  'layout-dashboard users-round clipboard-check star chart-no-axes-combined book-open network map-pin building-2 school git-compare trending-up siren clock trophy shield-check notebook-text download',
+  'layout-dashboard users-round clipboard-check star chart-no-axes-combined book-open network map-pin building-2 school git-compare trending-up siren clock trophy shield-check notebook-text download list-checks calendar-clock table-properties building award',
 );
 const filterKeys = fields(
   'district division mandal management school code round subject date status star scope',
@@ -45,6 +50,7 @@ let D,
   metric = 'shine',
   dimension = 'mandal',
   quick = '',
+  absentFilter = '',
   telugu = false,
   more = false,
   scopeRows = [],
@@ -87,10 +93,10 @@ const select = (label, values, value, fn) =>
     )
     .join('') +
   '</select></label>';
-function load(force = false) {
+function load(force = false, background=false) {
   if (busy) return;
   busy = true;
-  by('notice').textContent = 'Refreshing assessment records…';
+  if(!background)by('notice').textContent = 'Refreshing assessment records…';
   function fail(e) {
     busy = false;
     by('notice').textContent =
@@ -101,11 +107,13 @@ function load(force = false) {
     .withSuccessHandler((json) => {
       try {
         const first = !D;
-        D = JSON.parse(json);
+        const next=JSON.parse(json);
+        if(background && D && (next.time===D.time || by('detail').open || document.querySelector('details[open]'))){busy=false;return;}
+        D = next;
         A = analytics_(D);
-        for(const r of [...D.rows,...D.issues])r.schoolKey=r.school+' · '+r.code;
+        for(const r of [...D.rows,...D.issues,...D.undated,...D.roster])r.schoolKey=r.school+' · '+r.code;
         if(F.school?.length)F.school=F.school.map(name=>{
-          const matches=A.unique(D.rows.filter(r=>r.school===name&&(!F.mandal.length||F.mandal.includes(r.mandal))&&(!F.management.length||F.management.includes(r.management))),'schoolKey');
+          const matches=A.unique(D.rows.filter(r=>(r.school===name||[r.school,r.mandal,r.management].join(' · ')===name)&&(!F.mandal.length||F.mandal.includes(r.mandal))&&(!F.management.length||F.management.includes(r.management))),'schoolKey');
           return matches.length===1?matches[0]:name;
         });
         rounds = A.unique(
@@ -133,9 +141,10 @@ function reset(clear = false) {
   F = Object.fromEntries(filterKeys.map((k) => [k, []]));
   if (!clear) {
     if (D.rows.some((x) => x.district === 'Ananthapuramu')) F.district = ['Ananthapuramu'];
-    if (rounds.length) F.round = [rounds.at(-1)];
+
   }
   quick = '';
+  absentFilter = '';
   render();
 }
 function match(x, skip = []) {
@@ -165,7 +174,7 @@ function cleanFilters() {
 function filters(open) {
   by('filters').classList.toggle('more', more);
   by('filters').innerHTML =
-    (more ? filterKeys : filterKeys.filter(k=>['mandal','management','school','round','subject'].includes(k)||(F[k].length && !(k==='district' && F[k].join()==='Ananthapuramu'))))
+    (more ? filterKeys : filterKeys.filter(k=>['division','mandal','management','school','round','subject','date'].includes(k)||(F[k].length && !(k==='district' && F[k].join()==='Ananthapuramu'))))
       .map((k) => {
         const a = options(k);
         return (
@@ -448,7 +457,7 @@ function settings() {
 function ranking(k, dim) {
   const list = A.rank(groups(dim, rows, prior, k).slice(), k),
     cols =
-      'rank ' + (dim === 'code' ? identity : dim) + ' ' + k + ' appeared sent expected submission valid';
+      'serial ' + (dim === 'code' ? identity : dim) + ' ' + k + ' appeared sent expected submission valid';
   return (
     table('Top 10 · ' + labels[k], list.slice(0, 10), [...new Set(fields(cols))]) +
     table('Bottom 10 · ' + labels[k], list.slice(-10).reverse(), [...new Set(fields(cols))])
@@ -456,7 +465,7 @@ function ranking(k, dim) {
 }
 function performance(dim, heading) {
   const cols = dim === 'code' ? identity : dim === 'mandal' ? 'division mandal' : dim;
-  return table(heading, groups(dim), 'serial rank ' + cols + ' ' + summary, o);
+  return table(heading, groups(dim), 'serial ' + cols + ' ' + summary, o);
 }
 function chartBy(dim, title, m, type) {
   return chart(title, dim === 'round' ? allRounds : groups(dim), m, type);
@@ -591,8 +600,7 @@ function comparison() {
         table(
           labels[dim] + ' improvement',
           dim === 'mandal' ? mandals : compareGroup(dim),
-          'rank ' +
-            (dim === 'code' ? identity : dim) +
+          (dim === 'code' ? identity : dim) +
             ' matched pairs attDelta subDelta delta reduction improvement appeared submission',
         ),
       )
@@ -605,7 +613,7 @@ function attendance() {
     table(
       'Attendance by examination',
       examGroups(),
-      'serial round subject date eligible submitted outstanding submission enrolled coveredExams avgPresent avgAbsent attendance absence prevAtt attDelta rank',
+      'serial round subject date eligible submitted outstanding submission enrolled coveredExams avgPresent avgAbsent attendance absence prevAtt attDelta',
       o,
     ) +
     grid(
@@ -664,7 +672,7 @@ function restrictSchools(input) {
   eligibleCodes=new Set();
   for(const group of A.group(input,['code']).values()){
     const x=A.stats(group);
-    const ok=[true,x.submission===100,x.expected&&x.submission<100,x.submission===0,x.explicit,x.missing,x.submission>0&&x.submission<100][submissionChoices.indexOf(quick)];
+    const ok=[true,x.submission===100,x.expected&&x.submission<100,x.submission===0,x.pending,x.missing,x.submission>0&&x.submission<100][submissionChoices.indexOf(quick)];
     if(ok)eligibleCodes.add(group[0].code);
   }
   return input.filter(x=>eligibleCodes.has(x.code));
@@ -673,11 +681,11 @@ function submissions() {
   const list=groups('code');
   const total = { ...o, _name: 'Submission', _rows: rows };
   return (
-    tools(btn('Not Submitted schools','go(13)','school')) + cards('sent pending submission pendingRate') +
+    tools(btn('View from 1 Dec 2026','reset(true)','calendar-days'),btn('Not Submitted schools','go(13)','school')) + cards('sent pending submission pendingRate') +
     table(
       'Submission by examination',
-      groups('round subject'),
-      'round subject expected sent explicit missing pending submission pendingRate enrolled avgPresent avgAbsent date',
+      groups('round subject date').slice().sort((a,b)=>A.cmp(a.date,b.date)||A.byExam(a,b)),
+      'date round subject expected sent explicit missing pending submission pendingRate enrolled avgPresent avgAbsent',
       o,
     ) +
     grid(
@@ -844,21 +852,237 @@ function profile() {
     chartBy('code', 'Attendance and 10+ performance', 'attendance pass', 'scatter')
   );
 }
+function mandalSubmissionReport() {
+  const due = rows.filter((x) => x.expected);
+  const requiredPairs = [...A.group(due, ['round', 'subject']).values()].map((a) => ({
+    round: a[0].round,
+    subject: a[0].subject,
+    key: JSON.stringify([a[0].round, a[0].subject]),
+  }));
+  const records = [];
+  let sumTotal = 0,
+    sumSent = 0,
+    sumPending = 0;
+  for (const mRows of A.group(due, ['mandal']).values()) {
+    const mandal = mRows[0].mandal || 'Unspecified';
+    const division = mRows[0].division || '';
+    const schoolGroups = [...A.group(mRows, ['code']).values()];
+    const totalSchools = schoolGroups.length;
+    const _pendingList = [],
+      _submittedList = [],
+      _allSchoolsList = [];
+    let schoolsSent = 0,
+      schoolsPending = 0;
+    for (const sRows of schoolGroups) {
+      const s = sRows[0];
+      const byPair = A.group(sRows, ['round', 'subject']);
+      const missingPairs = [];
+      for (const p of requiredPairs) {
+        const list = byPair.get(p.key);
+        if (!list) continue;
+        if (!list.some((x) => x.status === 'Submitted')) {
+          missingPairs.push({
+            division: s.division || '',
+            mandal: s.mandal || '',
+            school: s.school || '',
+            round: p.round,
+            subject: p.subject,
+            status: list.every((x) => x.origin === 'Missing record')
+              ? 'Missing record'
+              : 'Not Submitted',
+          });
+        }
+      }
+      _allSchoolsList.push({
+        division: s.division || '',
+        mandal: s.mandal || '',
+        school: s.school || '',
+        management: s.management || '',
+        status: missingPairs.length ? 'Pending' : 'Submitted',
+      });
+      if (missingPairs.length) {
+        schoolsPending++;
+        _pendingList.push(...missingPairs);
+      } else {
+        schoolsSent++;
+        _submittedList.push({
+          division: s.division || '',
+          mandal: s.mandal || '',
+          school: s.school || '',
+          management: s.management || '',
+          status: 'Submitted',
+        });
+      }
+    }
+    _pendingList.sort(
+      (a, b) =>
+        A.cmp(a.school, b.school) ||
+        A.cmp(a.round, b.round) ||
+        A.byField('subject', a.subject, b.subject),
+    );
+    sumTotal += totalSchools;
+    sumSent += schoolsSent;
+    sumPending += schoolsPending;
+    records.push({
+      mandal,
+      division,
+      totalSchools,
+      schoolsSent,
+      schoolsPending,
+      schoolsPct: totalSchools ? (100 * schoolsSent) / totalSchools : null,
+      _pendingList,
+      _submittedList,
+      _allSchoolsList,
+      _rows: mRows,
+    });
+  }
+  records.sort(
+    (a, b) => (b.schoolsPct ?? -1) - (a.schoolsPct ?? -1) || A.cmp(a.mandal, b.mandal),
+  );
+  records.forEach((x, i) => (x.serial = i + 1));
+  const totalRowObj = records.length
+    ? {
+        serial: '',
+        mandal: 'Total',
+        totalSchools: sumTotal,
+        schoolsSent: sumSent,
+        schoolsPending: sumPending,
+        schoolsPct: sumTotal ? (100 * sumSent) / sumTotal : null,
+      }
+    : null;
+  return (
+    tools(
+      btn('Star Rating Mandal Report', 'go(22)', 'award'),
+      btn('Not Submitted Schools', 'go(13)', 'school'),
+      btn('Submission Table Report', 'go(20)', 'table-properties'),
+    ) +
+    info(
+      num(records.length) +
+        ' Mandals · ' +
+        num(sumTotal) +
+        ' schools · ' +
+        num(sumSent) +
+        ' submitted · ' +
+        num(sumPending) +
+        ' pending (' +
+        percent(sumTotal ? (100 * sumSent) / sumTotal : null) +
+        '). Tap any pending schools number to open the school list.',
+    ) +
+    table(
+      'Mandal-wise Submission Report',
+      records,
+      'serial mandal totalSchools schoolsSent schoolsPending schoolsPct',
+      totalRowObj,
+    )
+  );
+}
+function sortMandalStars(list) {
+  return list.sort(
+    (a, b) =>
+      (b.shine ?? -1) - (a.shine ?? -1) ||
+      (b.raise ?? -1) - (a.raise ?? -1) ||
+      A.cmp(a.mandal, b.mandal),
+  );
+}
+function absentFilterPicker() {
+  return select(
+    'Absents filter',
+    ['All records', 'With Absents (> 0)', 'No Absents (= 0)'],
+    absentFilter === 'with'
+      ? 'With Absents (> 0)'
+      : absentFilter === 'none'
+        ? 'No Absents (= 0)'
+        : 'All records',
+    "absentFilter=this.selectedIndex===1?'with':this.selectedIndex===2?'none':'';render()",
+  );
+}
+function mandalStarReport() {
+  const due = rows.filter((x) => x.expected);
+  const filteredRows =
+    absentFilter === 'with'
+      ? due.filter((x) => x.valid && x.absent > 0)
+      : absentFilter === 'none'
+        ? due.filter((x) => x.valid && x.absent === 0)
+        : due;
+  const fullByMandal = A.group(due, ['mandal']);
+  const byMandal = A.group(filteredRows, ['mandal']);
+  const records = [];
+  for (const [mKey, baseRows] of fullByMandal) {
+    const mandal = baseRows[0].mandal || 'Unspecified';
+    const division = baseRows[0].division || '';
+    const baseStats = A.stats(baseRows);
+    const activeRows = byMandal.get(mKey) || [];
+    const s = A.stats(activeRows);
+    records.push({
+      ...s,
+      mandal,
+      division,
+      _name: mandal,
+      enrolled: baseStats.enrolled,
+      avgPresent: s.avgPresent != null ? Math.round(s.avgPresent) : null,
+      avgAbsent: s.avgAbsent != null ? Math.round(s.avgAbsent) : null,
+      _rows: activeRows,
+    });
+  }
+  sortMandalStars(records);
+  records.forEach((x, i) => (x.serial = i + 1));
+  const totalBase = A.stats(due);
+  const totalActive = A.stats(filteredRows);
+  const totalRowObj = records.length
+    ? {
+        ...totalActive,
+        serial: '',
+        mandal: 'Total',
+        enrolled: totalBase.enrolled,
+        avgPresent: totalActive.avgPresent != null ? Math.round(totalActive.avgPresent) : null,
+        avgAbsent: totalActive.avgAbsent != null ? Math.round(totalActive.avgAbsent) : null,
+      }
+    : null;
+  const cols = 'serial mandal enrolled avgPresent avgAbsent high shine mid raise low bloom';
+  return (
+    tools(
+      absentFilterPicker(),
+      btn('Mandal-wise Submission Report', 'go(21)', 'building'),
+      btn('Clear filters', 'reset(true)', 'rotate-ccw'),
+    ) +
+    info(
+      'Unique Total Enrollment: ' +
+        num(totalBase.enrolled) +
+        ' across ' +
+        num(totalBase.schools) +
+        ' schools. Average Attendance, Average Absents, and star counts are integers. Percentages are calculated on Attendance only (excluding absentees). Sorted by Shining % descending, then Raising % descending.',
+    ) +
+    table('Mandal-wise Star Rating Report', records, cols, totalRowObj) +
+    chart(
+      'Mandal-wise star distribution (sorted by Shining %)',
+      records,
+      'shine raise bloom',
+      'stack',
+    )
+  );
+}
+function submissionTable(exams){
+  const records=exams.slice().sort((a,b)=>A.cmp(a.date,b.date)||A.byExam(a,b))
+    .map((x,i)=>({...x,serial:i+1,totalSchools:x.expected,schoolsSent:x.sent,schoolsPending:x.pending,schoolsPct:x.submission}));
+  return tools(btn('Not Submitted schools','go(13)','school'),btn('School directory','go(18)','list-checks'))+
+    info('Each row covers one exam date, round and subject. Pending includes missing schools and recorded zero-mark submissions. The percentage uses the filtered school total.')+
+    table('Submission Table Report',records,'serial round subject date totalSchools schoolsSent schoolsPending schoolsPct');
+}
 function nonSubmissionReport(){
-  const pending=rows.filter(x=>x.expected && x.status==='Not Submitted').sort(A.byExam);
-  const missing=rows.filter(x=>x.expected && x.status==='Missing');
+  const pending=rows.filter(x=>x.expected && x.status==='Not Submitted').sort((a,b)=>A.cmp(a.date,b.date)||A.byExam(a,b));
+  const missing=pending.filter(x=>x.origin==='Missing record');
   const schools=[...A.group(pending,['code']).values()].map(a=>({
-    ...a[0],_rows:a,explicit:a.length,
+    ...a[0],_rows:a,pending:a.length,explicit:a.filter(x=>x.origin!=='Missing record').length,missing:a.filter(x=>x.origin==='Missing record').length,
     subject:A.unique(a,'subject').join(', '),
     round:A.unique(a,'round').join(', '),
     date:A.unique(a,'date').join(', ')
   })).sort((a,b)=>A.cmp(a.mandal,b.mandal)||A.cmp(a.school,b.school));
-  return info(num(schools.length)+' distinct schools · '+num(pending.length)+' assessments explicitly marked Not Submitted. Select a count for assessment details.')+
+  return info(num(schools.length)+' distinct schools · '+num(pending.length)+' not submitted · '+num(missing.length)+' missing records · '+num(pending.length-missing.length)+' explicit. Select a count for assessment details.')+
     tools(btn('All rounds and subjects','F.round=[];F.subject=[];F.date=[];render()','calendar-days'),
       btn('Clear all filters','reset(true)','rotate-ccw'))+
-    table('Not Submitted schools',schools,'school mandal management explicit subject round division code date')+
-    table('Not Submitted assessments',pending.map(x=>({...x,_rows:[x]})),'school code division mandal management subject round date total status row')+
-    (D.confirmed?table('Missing scheduled records',detailRows(missing),identity+' subject round date status scope'):
+    table('Not Submitted schools',schools,'school mandal management pending explicit missing subject round division code date')+
+    table('Not Submitted assessments',pending.map(x=>({...x,_rows:[x]})),'school code division mandal management subject round date origin status row')+
+    (D.confirmed?table('Missing records counted as Not Submitted',detailRows(missing),identity+' subject round date status scope'):
       info('Missing assessment records require a confirmed roster and exam schedule.'))+
     table('Schedule and eligibility exceptions',detailRows(rows.filter(x=>x.status==='Not yet scheduled'||!x.eligible)),identity+' subject round date status scope');
 }
@@ -899,6 +1123,7 @@ function alerts() {
 function overview() {
   return (
     cards('schools enrolled submission attendance').replace('class="cards"', 'class="cards hero"') +
+    tools(btn('Mandal-wise Submission Report','go(21)','building'),btn('Mandal-wise Star Rating Report','go(22)','award')) +
     starChart() +
     cards('avgPresent avgAbsent coveredExams absence') +
     grid(
@@ -1088,12 +1313,17 @@ function content() {
       );
     case 16:
       return report();
+    case 20:return submissionTable(groups('date round subject').filter(x=>x.expected));
+    case 21:return mandalSubmissionReport();
+    case 22:return mandalStarReport();
+    case 18:return info(num(groups('code').length)+' schools in selection · '+num(D.roster.length)+' unique roster codes')+table('School directory',groups('code'),identity+' expected sent explicit missing pending submission',o);
+    case 19:return tools(btn('All undated records','reset(true)'))+info('Review missing dates in Master AC. These records do not affect dated totals or create missing submissions.')+table('Undated assessments',D.undated.filter(x=>match(x,['date'])&&(!eligibleCodes||eligibleCodes.has(x.code))),'row '+identity+' subject round status origin');
     case 17:
       return (
         info(
           'Open a report and use the export controls above its table. The header exports the first table.',
         ) +
-        tools(...pages.slice(0, 17).map((p, i) => btn(p, 'go(' + i + ')', symbols[i]))) +
+        tools(...pages.map((p,i)=>i===17?'':btn(p, 'go(' + i + ')', symbols[i]))) +
         performance('district', 'District summary') +
         performance('round', 'Round summary') +
         performance('subject', 'Subject summary')
@@ -1111,15 +1341,15 @@ function render(open) {
   treeNodes = [];
   activeTable = -1;
   cache = new Map();
-  by('nav').innerHTML = pages
+  by('nav').innerHTML = pages.map((_,i)=>i).filter(i=>![20,21,22].includes(i)).flatMap(i=>i===2?[2,20,21]:i===3?[3,22]:[i])
     .map(
-      (p, i) =>
+      (i) =>
         (({
           0: '<small>Monitoring</small>',
           4: '<small>Performance</small>',
           10: '<small>Review</small>',
           15: '<small>Reports</small>',
-        })[i] || '') + btn(p, 'go(' + i + ')', symbols[i], moduleId === i ? 'on' : ''),
+        })[i] || '') + btn(pages[i], 'go(' + i + ')', symbols[i], moduleId === i ? 'on' : ''),
     )
     .join('');
   by('nav').parentElement.scrollTop = navScroll;
@@ -1148,7 +1378,7 @@ function render(open) {
       : '');
   const coverage =
     (D.confirmed
-      ? 'Scheduled eligible assessments'
+      ? 'Roster coverage · '+num(D.roster.length)+' schools'
       : 'Among Recorded Assessments · Full coverage unconfirmed') +
     ' · ' +
     num(o.valid) +
@@ -1159,7 +1389,7 @@ function render(open) {
     ' excluded · ' +
     (A.group(rows, ['round', 'subject']).size > 1 ? 'Student-assessments' : 'Students');
   by('view').innerHTML =
-    info(coverage+(previous?' · Changes compare '+previous+' and '+last:'')) +
+    (moduleId===19?'':info(coverage+(previous?' · Changes compare '+previous+' and '+last:''))) +
     (D.hasRoster && !D.confirmed
       ? info('The roster is configured. Missing records cannot be inferred without a schedule.')
       : '') +
@@ -1168,14 +1398,14 @@ function render(open) {
           'Classification selects assessments containing at least one student in the chosen group. Rates retain full denominators.',
         )
       : '') +
-    (!rows.length ? info('No assessment records match. Try clearing filters.') : '') +
+    (!rows.length && moduleId!==19 ? info('No assessment records match. Try clearing filters.') : '') +
     content();
   tables.forEach(paint);
   icons();
   jobs.forEach(draw);
 }
 by('actions').innerHTML =
-  btn('Refresh', 'load(true)', 'refresh-cw', 'primary') +
+  /* workbook-action */
   btn('Full screen', 'full()', 'maximize', 'compact') +
   ['Excel', 'PDF', 'Print']
     .map((v, i) =>
@@ -1197,6 +1427,12 @@ function tick() {
 }
 tick();
 setInterval(tick, 30000);
+function refreshInBackground(){
+  if(busy||by('detail').open||document.querySelector('details[open]'))return;
+  if(typeof checkPublication==='function')return checkPublication();
+  load(false,true);
+}
+setInterval(refreshInBackground,300000);
 icons();
 load();
 </script>

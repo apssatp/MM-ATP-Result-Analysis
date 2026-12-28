@@ -3,7 +3,7 @@ const http = require('node:http'),
   vm = require('node:vm');
 process.chdir(__dirname);
 const read = (f) => fs.readFileSync(f, 'utf8');
-const snapshot = JSON.parse(read('.local/snapshot.json'));
+const source='.local/snapshot.json';
 const paths = new Map();
 function html() {
   const fonts = ['instrument-sans', 'noto-sans-telugu']
@@ -66,6 +66,8 @@ http
         return res.end(html());
       }
       if (url === '/assessments' && req.headers['sec-fetch-site'] === 'same-origin') {
+        const time=fs.statSync(source).mtimeMs;
+        const snapshot=JSON.parse(read(source));
         const d = vm.runInNewContext(
           read('Config.gs') +
             read('DataService.gs') +
@@ -73,7 +75,7 @@ http
           { snapshot, today: new Date(Date.now()+19800000).toISOString().slice(0,10) },
         );
         res.setHeader('Content-Type', 'application/json');
-        return res.end(JSON.stringify({ ...d, time: Date.now() }));
+        return res.end(JSON.stringify({ ...d, time }));
       }
       if (paths.has(url)) {
         res.setHeader('Content-Type', url.endsWith('js') ? 'text/javascript' : 'font/woff2');

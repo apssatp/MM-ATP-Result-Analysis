@@ -1,34 +1,81 @@
-const fs = require('node:fs');
-const read = file => fs.readFileSync(file, 'utf8');
-const date = process.argv[2];
-if (!/^\d{4}-\d\d-\d\d$/.test(date) || new Date(date).toISOString().slice(0,10)!==date)
-  throw Error('Pass the capture date as YYYY-MM-DD.');
-const {prepare_,analytics_,CONFIG} = Function(['Config','DataService','Analytics'].map(x=>read(x+'.gs')).join('\n')+'\nreturn {prepare_,analytics_,CONFIG}')();
-const data = prepare_(...JSON.parse(read('.local/snapshot.json')),date,CONFIG);
-const a = analytics_(data);
-const selected = data.rows.filter(x=>x.expected && x.district==='Ananthapuramu');
-const totals = [];
-const allowed = 'schools mandals enrolled exams coveredExams avgPresent avgAbsent submitted outstanding expected sent pending submission pendingRate complete perfect valid excluded reported appeared absent starTotal low mid high above attendance absence shine raise bloom pass'.split(' ');
-for (const round of ['',...a.unique(selected,'round')]) {
-  if (round && !/^Round \d+$/.test(round)) throw Error('Check round label');
-  const scope=selected.filter(x=>!round||x.round===round);
-  for (const subject of ['',...a.unique(scope,'subject')]) {
-    if(subject && !Object.hasOwn(CONFIG.bands,subject)) throw Error('Review new subject label before publication');
-    const subset=scope.filter(x=>!subject||x.subject===subject);
-    const stats=a.stats(subset);
-    if(!stats.schools||stats.schools<10) throw Error('Insufficient district coverage for publication');
-    const aggregate={round,subject};
-    for(const k of allowed){
-      if(stats[k]!==null&&!Number.isFinite(stats[k])) throw Error('Unexpected value for '+k);
-      aggregate[k]=stats[k];
-    }
-    totals.push(aggregate);
-  }
+const fs=require('fs'),assert=require('node:assert/strict');
+const read=f=>fs.readFileSync(f,'utf8');
+const date=process.argv[2];
+if(!/^\d{4}-\d\d-\d\d$/.test(date))throw Error('Provide the snapshot date');
+const {prepare_,analytics_,CONFIG}=Function(['Config','DataService','Analytics'].map(x=>read(x+'.gs')).join('\n')+'\nreturn {prepare_,analytics_,CONFIG}')();
+const data=prepare_(...JSON.parse(read('.local/snapshot.json')),date,CONFIG);
+const a=analytics_(data),selected=data.rows.filter(x=>x.expected&&x.district==='Ananthapuramu');
+const roster=data.roster.slice().sort((x,y)=>a.cmp(x.school,y.school)||a.cmp(x.mandal,y.mandal)||a.cmp(x.management,y.management));
+const directory=roster.map(({school,division,mandal,management})=>({school,division,mandal,management}));
+const position=new Map(roster.map((x,i)=>[x.code,i]));
+assert.equal(position.size,roster.length);
+assert.equal(new Set(directory.map(x=>JSON.stringify(x))).size,directory.length,'Check indistinguishable school names');
+assert.ok(directory.every(x=>x.school&&!/\d{11}/.test(JSON.stringify(x))));
+const subjectOrder=data.subjectOrder;
+const roundOrder=a.unique(selected,'round');
+const mandals=[...a.group(selected,['mandal']).values()].map(xs=>{
+  const s=a.stats(xs);
+  return {mandal:xs[0].mandal,division:xs[0].division,enrolled:s.enrolled};
+}).sort((x,y)=>a.cmp(x.mandal,y.mandal));
+const mandalPos=new Map(mandals.map((x,i)=>[x.mandal,i]));
+const roundPos=new Map(roundOrder.map((x,i)=>[x,i]));
+const subjectPos=new Map(subjectOrder.map((x,i)=>[x,i]));
+const mandalStats=[];
+for(const xs of a.group(selected,['mandal','round','subject']).values()){
+  const valid=xs.filter(x=>x.valid);
+  if(valid.length<2)continue; // Suppress singletons so no individual school result is exposed.
+  const coveredExams=a.group(valid,['date','round','subject']).size;
+  const reported=valid.reduce((n,x)=>n+x.total,0);
+  const absent=valid.reduce((n,x)=>n+x.absent,0);
+  const rawHigh=valid.reduce((n,x)=>n+x.high,0);
+  const rawMid=valid.reduce((n,x)=>n+x.mid,0);
+  const rawLow=valid.reduce((n,x)=>n+x.low,0);
+  const appeared=rawHigh+rawMid+rawLow;
+  mandalStats.push([
+    mandalPos.get(xs[0].mandal),
+    roundPos.get(xs[0].round),
+    subjectPos.get(xs[0].subject),
+    coveredExams,
+    reported,
+    appeared,
+    absent,
+    rawHigh,
+    rawMid,
+    rawLow,
+    valid.length
+  ]);
 }
-if(!totals.length) throw Error('No district totals');
-const notSubmitted = selected.filter(x=>x.status==='Not Submitted')
-  .map(({school,mandal,management,subject,round})=>({school,mandal,management,subject,round}))
-  .sort((a,b)=>a.mandal.localeCompare(b.mandal)||a.school.localeCompare(b.school));
-if (notSubmitted.some(x=>!x.school||/\d{11}/.test(JSON.stringify(x)))) throw Error('Check the public school labels');
-fs.writeFileSync('district.json',JSON.stringify({date,subjectOrder:data.subjectOrder,totals,notSubmitted},null,2)+'\n');
-console.log(totals.length,'approved district summaries. Minimum schools per summary:',Math.min(...totals.map(x=>x.schools)));
+const allowed='schools mandals enrolled exams coveredExams avgPresent avgAbsent submitted outstanding expected sent explicit missing pending submission pendingRate complete perfect valid excluded reported appeared absent starTotal low mid high above attendance absence shine raise bloom pass'.split(' ');
+const submissionOnly='schools mandals submitted outstanding expected sent explicit missing pending submission pendingRate complete valid excluded'.split(' ');
+const totals=[],exams=[];
+for(const day of ['',...a.unique(selected,'date')]){
+ const daily=day?selected.filter(x=>x.date===day):selected;
+ for(const round of ['',...a.unique(daily,'round')]){
+  const scope=round?daily.filter(x=>x.round===round):daily;
+  for(const subject of ['',...a.unique(scope,'subject')]){
+   const subset=subject?scope.filter(x=>x.subject===subject):scope;
+   const s=a.stats(subset),aggregate={day,round,subject};
+   if(round&&!/^Round \d+$/.test(round)||subject&&!subjectOrder.includes(subject))throw Error('Review exam headings');
+   for(const k of allowed){
+    const v=s.valid<10&&!submissionOnly.includes(k)?null:s[k];
+    if(v!==null&&!Number.isFinite(v))throw Error('Unexpected public value '+k);
+    aggregate[k]=v;
+   }
+   totals.push(aggregate);
+   if(day&&round&&subject){
+    assert.equal(subset.length,roster.length);
+    const indices=test=>subset.filter(test).map(x=>position.get(x.code)).sort((x,y)=>x-y);
+    exams.push({date:day,round,subject,
+      missing:indices(x=>x.origin==='Missing record'),
+      explicit:indices(x=>x.status==='Not Submitted'&&x.origin==='Recorded'),
+      verify:indices(x=>x.status==='Verify')});
+   }
+  }
+ }
+}
+const undated=[...a.group(data.undated,['round','subject']).values()].map(xs=>({round:xs[0].round,subject:xs[0].subject,undatedCount:xs.length}));
+const publicData={date,start:CONFIG.startDate,subjectOrder,roundOrder,directory,mandals,mandalStats,exams,undated,totals};
+const json=JSON.stringify(publicData,null,2);
+assert.ok(!roster.some(s=>json.includes(s.code)),'Private code in public data');
+fs.writeFileSync('district.json',json+'\n');
+console.log(directory.length,'schools',exams.length,'exam groups',totals[0],undated);

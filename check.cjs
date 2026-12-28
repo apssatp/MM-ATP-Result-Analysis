@@ -8,7 +8,7 @@ const { chromium } = require('playwright-core');
       if (m.type() === 'error') console.error(m.text().slice(0, 160));
     });
     await p.goto('http://127.0.0.1:8727/');
-    await p.waitForTimeout(850);
+    await p.waitForSelector('.card');
     console.log(await p.locator('#notice').textContent());
     await p.screenshot({ path: '.local/desk.png' });
     await p.setViewportSize({ width: 390, height: 844 });
@@ -16,7 +16,7 @@ const { chromium } = require('playwright-core');
     await p.screenshot({ path: '.local/phone.png' });
     if (process.argv.includes('all')) {
       await p.setViewportSize({ width: 1360, height: 900 });
-      for (let i = 0; i < 18; i++) {
+      for (let i = 0; i < 21; i++) {
         console.log(
           i,
           await p.evaluate((i) => {

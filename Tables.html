@@ -23,8 +23,8 @@ const labels = {
   perfect: '100% attendance',
   total: 'Enrolment',
   coveredExams: 'Exams with valid totals',
-  avgPresent: 'Average present',
-  avgAbsent: 'Average absent',
+  avgPresent: 'Average Attendance',
+  avgAbsent: 'Average Absents',
   reported: 'Reported student-assessments',
   appeared: 'Total appearances',
   absent: 'Total absences',
@@ -44,12 +44,20 @@ const labels = {
   expected: 'Expected',
   sent: 'Submitted',
   pending: 'Pending',
-  explicit: 'Not Submitted',
+  explicit: 'Explicit Not Submitted',
+  origin:'Record source', undatedCount:'Undated records',
   missing: 'Missing',
   valid: 'Valid assessments',
   excluded: 'Excluded totals',
   rank: 'Rank',
-  serial: 'S.No.',
+  serial: 'Sl. No.',
+  totalSchools: 'Total Schools',
+  schoolsSent: 'No. of Schools Submitted',
+  schoolsPending: 'No. of Pending Schools',
+  schoolsPct: '% of Schools Submitted',
+  totalEnrollment: 'Total Enrollment',
+  avgPresent: 'Average Attendance',
+  avgAbsent: 'Average Absents',
   gap: 'Shining gap (pp)',
   needHigh: 'Extra Shining per exam',
   needLow: 'Fewer Blooming per exam',
@@ -82,7 +90,7 @@ const labels = {
   share: 'Share %',
 };
 const pctKeys =
-  'attendance absence shine raise bloom pass submission pendingRate prev prevAtt share base current'.split(
+  'schoolsPct attendance absence shine raise bloom pass submission pendingRate prev prevAtt share base current'.split(
     ' ',
   );
 const ppKeys = 'gap delta attDelta improvement reduction subDelta'.split(' ');
@@ -118,9 +126,10 @@ const points = (n) => (n == null ? 'N/A' : (n > 0 ? '+' : '') + n.toFixed(2) + '
 const fmt = (k, v) =>
   v == null || v === ''
     ? 'N/A'
+    : k==='date' && typeof v==='string' ? v.replace(/(\d{4})-(\d\d)-(\d\d)/g,'$3-$2-$1')
     : typeof v !== 'number'
       ? String(v)
-      : ['avgPresent','avgAbsent'].includes(k) ? v.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})
+      : ['avgPresent','avgAbsent'].includes(k) ? num(Math.round(v))
       : pctKeys.includes(k)
         ? percent(v)
         : ppKeys.includes(k)
@@ -147,7 +156,7 @@ const summary =
   'schools enrolled submitted outstanding submission ' +
   academic +
   ' prev delta improvement gap priority needHigh needLow needPresent expected sent valid excluded';
-const raw = identity + ' subject round date total status scope ' + academic + ' quality row';
+const raw = identity + ' subject round date total status origin scope ' + academic + ' quality row';
 let tables = [],
   jobs = [],
   plots = [],
@@ -208,7 +217,7 @@ function filtered(t) {
   return a;
 }
 function totalRow(t) {
-  if (!t.search) return t.total;
+  if (!t.search || t.cols.includes('schoolsPct') || t.title.toLowerCase().includes('star rating')) return t.total;
   const rows = [...new Set(t.list.flatMap((x) => x._rows || []))];
   return rows.length ? A.stats(rows) : null;
 }
@@ -222,26 +231,37 @@ function paint(t) {
     el.innerHTML = '<div class="empty">No matching records. Change the filters or search.</div>';
     return;
   }
+  if (cols.includes('serial')) a.forEach((x, i) => (x.serial = i + 1));
+  const isMandalSub = cols.includes('schoolsPending') && cols.includes('mandal') && cols.includes('totalSchools');
+  const isMandalStar = t.title.toLowerCase().includes('star rating') && cols.includes('mandal');
   const cells = (x, foot = false) =>
     cols
       .map((k, j) => {
         const bg =
           x._heat?.[k] ||
           (k === 'priority' ? ['#ffe4e6', '#ffedd5', '#fef3c7', '#dcfce7'][x.level] : '');
+        const txt = esc(foot && !j ? 'Total' : foot && x[k] == null ? '' : fmt(k, x[k]));
+        const clickablePending = isMandalSub && k === 'schoolsPending' && x[k] > 0;
+        const inner = clickablePending
+          ? '<button type="button" class="pending-link" title="View pending schools list">' + txt + '</button>'
+          : txt;
         return (
           '<td style="color:' +
           colors(k) +
           ';background-color:' +
           (bg || '') +
           '">' +
-          esc(foot && !j ? 'Total' : foot && x[k] == null ? '' : fmt(k, x[k])) +
+          inner +
           '</td>'
         );
       })
       .join('');
   const total = (t.shownTotal = totalRow(t));
+  const tableCls = cols.includes('schoolsPct')
+    ? isMandalSub ? 'submission-table mandal-sub-table' : 'submission-table'
+    : isMandalStar ? 'mandal-star-table' : '';
   el.innerHTML =
-    '<div class="scroll"><table><thead><tr>' +
+    '<div class="scroll"><table class="' + tableCls + '"><thead><tr>' +
     cols
       .map(
         (k, j) =>
@@ -259,7 +279,7 @@ function paint(t) {
       .map(
         (x, j) =>
           '<tr ' +
-          (x._rows ? 'tabindex="0" data-i="' + (j + start) + '"' : '') +
+          (x._rows || x._pendingList || x._onCell ? 'tabindex="0" data-i="' + (j + start) + '"' : '') +
           '>' +
           cells(x) +
           '</tr>',
@@ -279,14 +299,35 @@ function paint(t) {
     '</div>';
   el.onclick = (e) => {
     const th = e.target.closest('th'),
+      td = e.target.closest('td'),
       tr = e.target.closest('tr[data-i]');
     if (th) return order(id, cols[+th.dataset.k]);
-    if (!tr) return;
+    if (isMandalSub && e.target.closest('tfoot') && td && cols[td.cellIndex] === 'schoolsPending' && total?.schoolsPending > 0) {
+      return showPendingSchoolsList('Pending schools · All shown Mandals', a.flatMap((x) => x._pendingList || []));
+    }
+    if (!tr || !td) return;
     const x = a[+tr.dataset.i],
-      k = cols[e.target.cellIndex ?? 0];
+      k = cols[td.cellIndex ?? 0];
+    if (isMandalSub && k === 'schoolsPending') {
+      return showPendingSchoolsList('Pending schools · ' + x.mandal, x._pendingList || []);
+    }
+    if (isMandalSub && (k === 'schoolsSent' || k === 'totalSchools')) {
+      const list = k === 'schoolsSent' ? (x._submittedList || []) : (x._allSchoolsList || []);
+      return showPendingSchoolsList(
+        (k === 'schoolsSent' ? 'Submitted schools · ' : 'All schools · ') + x.mandal,
+        list,
+        k === 'schoolsSent' ? 'Submitted' : 'Status',
+      );
+    }
+    if (isMandalStar) {
+      if (k === 'mandal' && !D.publicOnly && x.mandal) return focusGroup('mandal', x);
+      if (x._rows) return drill((labels[k] || k) + ' · ' + x.mandal, selectCount(x._rows, k));
+      return;
+    }
     if (['mandal', 'management', 'school', 'code', 'division', 'district'].includes(k) && x[k])
       return focusGroup(k, x);
-    const subset = selectCount(x._rows, k);
+    if (!x._rows) return;
+    const subset = selectCount(x._rows, ({schoolsSent:'sent',schoolsPending:'pending'})[k]||k);
     drill((labels[k] || k) + ' · ' + (x._name || t.title), subset);
   };
   el.onkeydown = (e) => {
@@ -304,9 +345,9 @@ function selectCount(rows, k) {
     ['outstanding', 'pending', 'pendingRate'].includes(k)
       ? x.expected && ['Missing', 'Not Submitted'].includes(x.status)
       : k === 'explicit'
-        ? x.status === 'Not Submitted'
+        ? x.status === 'Not Submitted' && x.origin!=='Missing record'
         : k === 'missing'
-          ? x.status === 'Missing'
+          ? x.origin === 'Missing record'
           : ['sent', 'submitted'].includes(k)
             ? x.expected && x.status === 'Submitted'
             : k === 'excluded'
@@ -323,6 +364,25 @@ function detailRows(rows) {
     quality: x.valid ? 'Included' : x.status === 'Submitted' ? 'Excluded' : 'N/A',
     _rows: [x],
   }));
+}
+function showPendingSchoolsList(title, list, statusLabel = 'Status') {
+  const el = by('detail');
+  if (el.open) el.close();
+  tables = tables.filter((t) => !t.detail);
+  by('dt').textContent = title;
+  const cols = list.some((x) => x.subject)
+    ? ['serial', 'division', 'mandal', 'school', 'round', 'subject', 'status']
+    : ['serial', 'division', 'mandal', 'school', 'management'];
+  if (statusLabel === 'Status' && !cols.includes('status') && list.some((x) => x.status)) cols.push('status');
+  const rowsOut = list.map((x, i) => ({ ...x, serial: i + 1 }));
+  by('dv').innerHTML =
+    '<div class="info">' +
+    esc(num(rowsOut.length) + ' record(s) listed') +
+    '</div>' +
+    table(title, rowsOut, cols, null, true);
+  paint(tables.at(-1));
+  icons();
+  el.showModal();
 }
 function drill(title, rows) {
   const el = by('detail');

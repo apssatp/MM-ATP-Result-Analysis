@@ -15,7 +15,7 @@ function loadDashboard(force) {
   if (!CONFIG.id) throw Error('Set SPREADSHEET_ID in Project Settings > Script properties.');
   const book = SpreadsheetApp.openById(CONFIG.id);
   const cache = CacheService.getUserCache(),
-    key = 'mm27-raise-' + Utilities.formatDate(new Date(), CONFIG.zone, 'yyyyMMdd');
+    key = 'mm27-roster-v1-' + Utilities.formatDate(new Date(), CONFIG.zone, 'yyyyMMdd');
   const lock = LockService.getUserLock();
   lock.waitLock(25000);
   try {

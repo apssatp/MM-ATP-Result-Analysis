@@ -64,7 +64,7 @@ function draw({ id, title, groups: g, metrics: m, type }) {
               (k) =>
                 labels[k] +
                 '  ' +
-                num(x[k]) +
+                num(['avgPresent', 'avgAbsent'].includes(k) ? Math.round(x[k]) : x[k]) +
                 '  ' +
                 percent(
                   x[

@@ -8,7 +8,7 @@ const app=template
 <title>Mission March 2027 | Ananthapuramu District</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">`)
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'">`)
   .replace(/<script src="https:\/\/cdn.jsdelivr.net\/npm\/([^@]+)@([^/]+)\/([^"]+)">/g,(match,pkg,version,file)=>{
     const path='node_modules/'+pkg+'/';
     if(JSON.parse(read(path+'package.json')).version!==version)throw Error('Dependency mismatch: '+pkg);
@@ -18,7 +18,7 @@ const app=template
   .replace('<body>',()=>'<body>'+read('workbook.html').replace('__DISTRICT_TOTALS__',()=>JSON.stringify(JSON.parse(read('district.json'))).replaceAll('<','\\u003c')))
   .replace('<?!= shared_() ?>',()=>'<script>'+runtime+'</script>')
   .replace(/<\?!= include_\('([A-Za-z]+)'\) \?>/g,(_,f)=>read(f+'.html'))
-  .replace("btn('Refresh', 'load(true)', 'refresh-cw', 'primary')","btn('Open workbook', 'by(\u005c'bookInput\u005c').click()', 'folder-open', 'primary')")
+  .replace("/* workbook-action */","btn('Open workbook', 'by(\u005c'bookInput\u005c').click()', 'folder-open', 'primary') +")
   .replace(/  google\.script\.run\s*\.withFailureHandler\(fail\)\s*\.withSuccessHandler\(\(json\) => \{/,'  readWorkbook(force).then((json) => {')
   .replace(/\}\)\s*\.loadDashboard\(force\);/,'}).catch(fail);')
   .replace('Refresh failed. Check spreadsheet access and deployment settings. ','Cannot open workbook. ')

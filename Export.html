@@ -1,4 +1,71 @@
 <script>
+function missingNotSubmittedRows() {
+  const out = [];
+  const sortRows = (a, b) =>
+    A.cmp(a.division, b.division) ||
+    A.cmp(a.mandal, b.mandal) ||
+    A.cmp(a.school, b.school) ||
+    A.cmp(a.round, b.round) ||
+    A.byField('subject', a.subject, b.subject);
+  if (D.publicOnly) {
+    const dir = districtSnapshot.directory
+      .map((x, id) => ({ ...x, id }))
+      .filter(
+        (x) =>
+          (!pendingFilters.division || x.division === pendingFilters.division) &&
+          (!pendingFilters.mandal || x.mandal === pendingFilters.mandal) &&
+          (!pendingFilters.management || x.management === pendingFilters.management) &&
+          (!pendingFilters.school || schoolLabel(x) === pendingFilters.school),
+      );
+    // Apply Division/Mandal/Management/School/Date/Round filters across ALL subjects.
+    const exams = districtSnapshot.exams.filter(
+      (e) => (!publicDate || e.date === publicDate) && (!publicRound || e.round === publicRound),
+    );
+    const pairMap = new Map();
+    for (const e of exams) {
+      const k = JSON.stringify([e.round, e.subject]);
+      if (!pairMap.has(k)) pairMap.set(k, { round: e.round, subject: e.subject, exams: [] });
+      pairMap.get(k).exams.push({
+        missing: new Set(e.missing),
+        explicit: new Set(e.explicit),
+        verify: new Set(e.verify),
+      });
+    }
+    for (const p of pairMap.values()) {
+      for (const s of dir) {
+        const submitted = p.exams.some(
+          (ex) => !ex.missing.has(s.id) && !ex.explicit.has(s.id) && !ex.verify.has(s.id),
+        );
+        if (!submitted) {
+          out.push({
+            division: s.division || '',
+            mandal: s.mandal || '',
+            school: s.school || '',
+            round: p.round,
+            subject: p.subject,
+          });
+        }
+      }
+    }
+    return out.sort(sortRows);
+  }
+  const source = D.rows.filter(
+    (x) => x.expected && match(x, ['subject', 'status', 'star', 'scope']),
+  );
+  for (const a of A.group(source, ['code', 'round', 'subject']).values()) {
+    if (!a.some((x) => x.status === 'Submitted')) {
+      const x = a[0];
+      out.push({
+        division: x.division || '',
+        mandal: x.mandal || '',
+        school: x.school || '',
+        round: x.round,
+        subject: x.subject,
+      });
+    }
+  }
+  return out.sort(sortRows);
+}
 function download(id, mode) {
   const t = tables[id];
   if (!t || !t.list.length) {
@@ -6,8 +73,8 @@ function download(id, mode) {
     return;
   }
   const title = 'Mission March 2027 — ' + t.title;
-  const pendingList=D.publicOnly && (moduleId===13 || Object.values(pendingFilters).some(Boolean));
-  const meta = pendingList ? [title,scopeText(),now()+' · Explicit non-submissions only'] : [
+  const pendingList=D.publicOnly && ([13,18,19,20].includes(moduleId) || Object.values(pendingFilters).some(Boolean));
+  const meta = pendingList ? [title,scopeText(),moduleId===19?'Undated records excluded from expected submissions':now()+' · Not Submitted includes missing records and explicit non-submissions'] : [
     title,
     scopeText(),
     'Enrolment counts each school once. Present and absent averages use distinct subject exams with valid totals.',
@@ -30,7 +97,7 @@ function download(id, mode) {
         ]
       : []),
   ];
-  if(!D.publicOnly && moduleId===13)meta.splice(2,meta.length-2,now()+' · Explicit non-submissions only');
+  if(!D.publicOnly && moduleId===13)meta.splice(2,meta.length-2,now()+' · Not Submitted includes missing records and explicit non-submissions');
   if(t.search)meta.push('Search = '+t.search);
   const cols = t.cols,
     head = cols.map((k) => labels[k] || k),
@@ -83,9 +150,13 @@ function download(id, mode) {
           k = cols[c],
           val = t.list[r - meta.length - 1]?.[k] ?? (r === data.length - 1 && total ? total[k] : null);
         if (r > meta.length && typeof val === 'number' && v !== 'Total') {
-          cell.v = pctKeys.includes(k) ? val / 100 : val;
+          cell.v = pctKeys.includes(k)
+            ? val / 100
+            : ['avgPresent', 'avgAbsent'].includes(k)
+              ? Math.round(val)
+              : val;
           cell.t = 'n';
-          cell.z = ['avgPresent','avgAbsent'].includes(k) ? '#,##0.00' : pctKeys.includes(k) ? '0.00%' : ppKeys.includes(k) ? '0.00" pp"' : '#,##0';
+          cell.z = pctKeys.includes(k) ? '0.00%' : ppKeys.includes(k) ? '0.00" pp"' : '#,##0';
         }
         cell.s = {
           font: {
@@ -97,7 +168,40 @@ function download(id, mode) {
         };
       }),
     );
+    if (cols.length && data.length > meta.length) {
+      sheet['!autofilter'] = {
+        ref: XLSX.utils.encode_range({
+          s: { r: meta.length, c: 0 },
+          e: { r: data.length - 1, c: cols.length - 1 },
+        }),
+      };
+    }
     XLSX.utils.book_append_sheet(book, sheet, 'Report');
+    const missRows = missingNotSubmittedRows();
+    const missHead = ['Division', 'Mandal', 'School', 'Round', 'Subject'];
+    const missData = [
+      missHead,
+      ...missRows.map((x) => [x.division, x.mandal, x.school, x.round, x.subject]),
+    ];
+    const missSheet = XLSX.utils.aoa_to_sheet(missData);
+    missSheet['!cols'] = [{ wch: 18 }, { wch: 24 }, { wch: 46 }, { wch: 13 }, { wch: 22 }];
+    missData.forEach((a, r) =>
+      a.forEach((v, c) => {
+        const ref = XLSX.utils.encode_cell({ r, c });
+        const cell = missSheet[ref];
+        if (!cell) return;
+        const heading = r === 0;
+        cell.s = {
+          font: { bold: heading, color: { rgb: heading ? 'FFFFFF' : '112B4A' } },
+          fill: { fgColor: { rgb: heading ? '102F53' : r % 2 ? 'FFFFFF' : 'F0F5FB' } },
+          alignment: { wrapText: true, vertical: 'center' },
+        };
+      }),
+    );
+    missSheet['!autofilter'] = {
+      ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: missData.length - 1, c: 4 } }),
+    };
+    XLSX.utils.book_append_sheet(book, missSheet, 'Missing & Not Submitted');
     XLSX.writeFile(book, file + '.xlsx');
     return;
   }

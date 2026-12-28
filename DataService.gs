@@ -42,8 +42,8 @@ function prepare_(master, list, today, c) {
   for (let i = 34; i < header.length; i++)
     if (str(header[i]) && !bands.has(norm(header[i]))) band(str(header[i]), i);
   const round = (v) => str(v).replace(/^round\s*0*(\d+)$/i, 'Round $1');
-  const pair = (r, s) => JSON.stringify([r, s]),
-    key = (x) => JSON.stringify([x.code, x.round, x.subject]);
+  const pair = (r, s, d) => JSON.stringify([r, s, d]),
+    key = (x) => JSON.stringify([x.code, x.round, x.subject, x.date]);
   const directory = new Map(),
     schools = new Map(),
     records = new Map(),
@@ -65,18 +65,27 @@ function prepare_(master, list, today, c) {
   }
   for (const t of c.schedule) {
     const subject = bands.get(norm(t.subject))?.name,
-      id = pair(round(t.round), subject);
+      id = pair(round(t.round), subject, date(t.date));
     if (!subject || !date(t.date) || !round(t.round) || schedule.has(id))
       throw Error('Invalid or duplicate schedule entry');
+    if(c.startDate && date(t.date)<c.startDate)continue;
     schedule.set(id, { subject, round: round(t.round), date: date(t.date) });
   }
-  const confirmed = !!(eligible.size && schedule.size);
+  const explicitSchedule = !!schedule.size;
+  const autoRoster = !eligible.size;
+  const undated = [];
   const issue = (x, reason, fix) => issues.push({ ...x, reason, fix });
+  // Master AF4 counts real occurrences in sheet order, including zero-mark rows.
+  const occurrences = new Map();
   master.slice(3).forEach((a, j) => {
     if (!a.slice(1).some((v) => str(v))) return;
     const code = str(a[4]),
       ref = directory.get(code),
       b = bands.get(norm(a[30]));
+    const occurrenceKey = JSON.stringify([code,norm(a[30])]);
+    const occurrence = (occurrences.get(occurrenceKey)||0)+1;
+    if(code) occurrences.set(occurrenceKey,occurrence);
+    const markTotal = a.slice(7,28).reduce((sum,v)=>sum+Number(v||0),0);
     const x = {
       row: j + 4,
       code,
@@ -88,10 +97,11 @@ function prepare_(master, list, today, c) {
       total: number(a[6]),
       date: date(a[28]),
       subject: b?.name || str(a[30]),
-      round: round(a[31]),
+      round: code ? 'Round '+occurrence : '',
       absent: number(a[29]),
       eligible: eligible.has(code),
     };
+    if(x.date && c.startDate && x.date<c.startDate)return;
     const check = (msg, fix) => issue(x, msg, fix);
     if (!code) check('Missing school code', 'Check List F');
     else if (!ref) check('Code missing from List', 'Verify UDISE');
@@ -100,7 +110,7 @@ function prepare_(master, list, today, c) {
     if (ref && ref.total !== x.total && !schools.has(code))
       check('List enrolment differs (school check)', 'Verify cohort in List J (' + ref.total + ')');
     if (!b) check('Invalid subject', 'Verify AE and marks headers');
-    if (!x.round) check('Missing round', 'Verify AF');
+    if (round(a[31])!==x.round) check('Round recalculated', 'Verify AF against school and subject sequence');
     if (!x.date) check('Missing or invalid date', 'Verify AC');
     if (code) {
       const old = schools.get(code);
@@ -108,17 +118,29 @@ function prepare_(master, list, today, c) {
         check('Inconsistent enrolment', 'Reconcile G with row ' + old.row);
       if (!old || old.date <= x.date) schools.set(code, x);
     }
-    const t = schedule.get(pair(x.round, x.subject));
-    const status = norm(a[32]);
+    const examId=pair(x.round,x.subject,x.date);
+    const t=schedule.get(examId);
+    // Master AG4 uses the complete H:AB row, independent of attendance validation.
+    const status = !str(a[0]) || !Number.isFinite(markTotal) ? 'verify' :
+      markTotal===0 ? 'not submitted' : 'submitted';
+    if(norm(a[32])!==status) check('Submission recalculated','Verify AG against H:AB');
     x.status =
       status === 'submitted' ? 'Submitted' : status === 'not submitted' ? 'Not Submitted' : 'Verify';
     if (x.status === 'Verify') check('Unknown submission status', 'Verify AG');
     if (t && x.date && x.date !== t.date) check('Date differs from schedule', 'Check AC and schedule');
-    if (x.date > today || t?.date > today || (schedule.size && !t)) {
+    if (x.date > today || t?.date > today || (explicitSchedule && !t && x.date)) {
       if (x.status === 'Submitted') check('Submission outside schedule', 'Verify date and schedule');
       x.status = 'Not yet scheduled';
     }
     if (!code || !x.round || !b) return;
+    if(!x.date){
+      undated.push({...x,date:'Undated',expected:false,valid:false,origin:'Date missing'});
+      return;
+    }
+    if(!explicitSchedule && x.date<=today && (autoRoster||eligible.has(code))){
+      schedule.set(examId,{round:x.round,subject:x.subject,date:x.date});
+    }
+    x.origin='Recorded';
     [x.low, x.mid, x.high] = [0, 1, 2].map((k) => number(a[b.i + k]));
     const counts = [x.total, x.absent, x.low, x.mid, x.high],
       sum = x.low + x.mid + x.high;
@@ -172,9 +194,15 @@ function prepare_(master, list, today, c) {
       }
     } else records.set(id, x);
   });
+  // Construct the complete school x exam grid only after reading every Master row.
+  if(autoRoster)for(const [code,s] of schools)if(s.district==='Ananthapuramu')eligible.add(code);
+  const confirmed=!!(eligible.size&&schedule.size);
+  for(const x of records.values())x.eligible=eligible.has(x.code);
+  const roster=[];
   for (const code of eligible) {
     const s = schools.get(code) || directory.get(code);
     if (!s) throw Error('Eligible code not found in Master or List: ' + code);
+    roster.push({code,school:s.school,division:s.division,mandal:s.mandal,management:s.management,district:s.district});
     for (const t of schedule.values()) {
       const { district, division, mandal, school, management, total } = s;
       const x = {
@@ -188,22 +216,23 @@ function prepare_(master, list, today, c) {
         ...t,
         eligible: true,
         valid: false,
-        status: t.date > today ? 'Not yet scheduled' : 'Missing',
+        status: t.date > today ? 'Not yet scheduled' : 'Not Submitted',
+        origin: t.date>today?'Future':'Missing record',
       };
       if (!records.has(key(x))) {
         records.set(key(x), x);
-        if (x.status === 'Missing')
-          issue(x, 'Missing scheduled assessment', 'Confirm school submission');
+        if (x.origin === 'Missing record')
+          issue(x, 'Missing assessment record', 'Confirm submission for this exam date, subject and round');
       }
     }
   }
   const rows = [...records.values()];
   for (const x of rows) {
-    x.expected = x.status !== 'Not yet scheduled' && (!eligible.size || x.eligible);
+    x.expected = x.status !== 'Not yet scheduled' && x.eligible;
     x.scope = x.eligible ? 'Eligible' : 'Eligibility unconfirmed';
     if (eligible.size && !x.eligible) x.valid = false;
   }
-  const lookup = new Map(rows.map((x) => [x.row, x]));
+  const lookup = new Map([...rows,...undated].filter(x=>x.row).map((x) => [x.row, x]));
   for (const q of issues) {
     const x = q.row && lookup.get(q.row);
     if (x) {
@@ -211,7 +240,7 @@ function prepare_(master, list, today, c) {
     }
   }
   return {
-    rows,
+    rows, roster, undated,
     subjectOrder: [...bands.values()].sort((a,b)=>a.i-b.i).map(b=>b.name),
     issues,
     confirmed,

@@ -5,7 +5,7 @@ function analytics_(data) {
   const byField = (k,a,b) => k === 'subject'
     ? (positions.get(a) ?? positions.size) - (positions.get(b) ?? positions.size) || cmp(a,b)
     : cmp(a,b);
-  const byExam = (a,b) => cmp(a.round,b.round) || byField('subject',a.subject,b.subject);
+  const byExam = (a,b) => cmp(a.round,b.round) || byField('subject',a.subject,b.subject) || cmp(a.date,b.date);
   const unique = (rows, k) => [...new Set(rows.map((x) => x[k]).filter(Boolean))].sort((a,b)=>byField(k,a,b));
   const pct = (a, b) => (b ? (100 * a) / b : null);
   const diff = (a, b) => (a == null || b == null ? null : a - b);
@@ -38,7 +38,7 @@ function analytics_(data) {
       high = sum('high'),
       appeared = low + mid + high;
     // Each exam contributes one district (or filtered group) headcount.
-    const coveredExams = group(valid, ['round','subject']).size;
+    const coveredExams = group(valid, ['date','round','subject']).size;
     const o = {
       coveredExams,
       avgPresent: coveredExams ? appeared / coveredExams : null,
@@ -55,13 +55,13 @@ function analytics_(data) {
         latest.length && latest.every((x) => x.total >= 0 && x.total != null)
           ? sum('total', latest)
           : null,
-      exams: group(sent, ['round', 'subject']).size,
+      exams: group(sent, ['date','round','subject']).size,
       submitted: unique(sent, 'code').length,
       outstanding: unique(pending, 'code').length,
       expected: n,
       sent: s,
-      explicit: pending.filter((x) => x.status === 'Not Submitted').length,
-      missing: data.confirmed ? pending.filter((x) => x.status === 'Missing').length : null,
+      explicit: pending.filter((x) => x.origin !== 'Missing record').length,
+      missing: data.confirmed ? pending.filter((x) => x.origin === 'Missing record').length : null,
       pending: pending.length,
       submission: pct(s, n),
       pendingRate: pct(pending.length, n),

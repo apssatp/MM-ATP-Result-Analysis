@@ -10,8 +10,31 @@ const run = (a = m, options = {}) => api.prepare_(a, l, '2026-12-28', { ...api.C
 const d = run(),
   A = api.analytics_(d);
 new Function(api.shared_().slice(8, -9));
-assert.equal(d.rows.length, m.length - 3);
-const input = m.slice(3);
+const raw=m.slice(3).filter(x=>x[4]);
+const input=raw.filter(x=>x[28]);
+const roster=new Set(raw.map(x=>x[4]));
+assert.equal(roster.size,415);
+const dates=new Map();
+for(const a of input){
+ const k=[a[28].split('-').reverse().join('-'),a[31],a[30]].join('|');
+ if(!dates.has(k))dates.set(k,new Map());
+ dates.get(k).set(a[4],a[32]);
+}
+assert.equal(d.rows.length,roster.size*dates.size);
+const erased=run(m.map((a,i)=>{if(i<3)return a;const copy=a.slice();copy[31]=copy[32]='';return copy}));
+assert.equal(erased.undated.length,raw.length-input.length);
+for(const [i,x] of d.rows.entries()){
+ const status=dates.get([x.date,x.round,x.subject].join('|')).get(x.code);
+ assert.ok(roster.has(x.code));
+ assert.equal(x.status,status||'Not Submitted');
+ assert.equal(x.origin,status?'Recorded':'Missing record');
+ assert.equal(erased.rows[i].round,x.round);
+ assert.equal(erased.rows[i].status,x.status);
+}
+const totals=A.stats(d.rows);
+assert.deepEqual([totals.expected,totals.sent,totals.explicit,totals.missing,totals.excluded],[16600,8056,31,8513,1]);
+const validRaw=input.filter(a=>a[32]!=='Submitted'||Number(a[6])===Number(a[29])+a.slice(m[0].indexOf(a[30]),m[0].indexOf(a[30])+3).reduce((z,v)=>z+Number(v||0),0));
+const validRows=d.rows.filter(x=>x.row&&(x.valid||x.status!=='Submitted'));
 function verify(raw, rows) {
   const submitted = raw.filter((r) => r[32] === 'Submitted');
   const sum = (f) => submitted.reduce((s, r) => s + Number(f(r)), 0);
@@ -21,7 +44,7 @@ function verify(raw, rows) {
     total = sum((r) => r[6]),
     n = total - abs;
   const s = A.stats(rows);
-  const exams = new Set(submitted.map(r=>JSON.stringify([r[31],r[30]]))).size;
+  const exams = new Set(submitted.map(r=>JSON.stringify([r[28],r[31],r[30]]))).size;
   assert.equal(s.coveredExams,exams);
   assert.equal(s.avgPresent,n/exams);
   assert.equal(s.avgAbsent,abs/exams);
@@ -61,16 +84,16 @@ function verify(raw, rows) {
     assert.equal(s[k], v, k);
   return s;
 }
-verify(input, d.rows);
+verify(validRaw, validRows);
 for (const k of ['round', 'subject', 'management', 'mandal', 'division']) {
   const j = { round: 31, subject: 30, management: 33, mandal: 3, division: 2 }[k];
   for (const v of A.unique(d.rows, k))
     verify(
-      input.filter((r) => r[j].trim() === v),
-      d.rows.filter((x) => x[k] === v),
+      validRaw.filter((r) => r[j].trim() === v),
+      validRows.filter((x) => x[k] === v),
     );
 }
-for (const x of d.rows) {
+for (const x of validRows) {
   const row = m[x.row - 1],
     s = A.stats([x]);
   if (row[32] === 'Submitted') {
@@ -85,7 +108,7 @@ for (const x of d.rows) {
 }
 const pair = (r) => r[4] + '/' + r[30];
 const [b, a] = ['Round 1', 'Round 2'].map((r) =>
-  input.filter((x) => x[31] === r && x[32] === 'Submitted'),
+  validRaw.filter((x) => x[31] === r && x[32] === 'Submitted'),
 );
 const common = a.filter((x) => b.some((y) => pair(x) === pair(y)));
 const c = A.compare(...['Round 1', 'Round 2'].map((r) => d.rows.filter((x) => x.round === r)));
@@ -93,14 +116,14 @@ assert.equal(c.pairs, common.length);
 assert.equal(c.matched, new Set(common.map((x) => x[4])).size);
 verify(
   common,
-  d.rows.filter(
+  validRows.filter(
     (x) => x.round === 'Round 2' && common.some((r) => r[4] === x.code && r[30] === x.subject),
   ),
 );
 const matchedBase = b.filter((x) => common.some((y) => pair(x) === pair(y)));
 const prev = verify(
   matchedBase,
-  d.rows.filter(
+  validRows.filter(
     (x) => x.round === 'Round 1' && matchedBase.some((r) => r[4] === x.code && r[30] === x.subject),
   ),
 );
@@ -110,8 +133,8 @@ const header = m.slice(0, 3),
   first = m[3],
   changed = [...first];
 changed[29] = '0';
-assert.equal(run([...header, first, first]).rows.length, 1);
-assert.equal(run([...header, first, changed]).rows[0].status, 'Verify');
+assert.equal(run([...header, first, first]).rows.length, 2);
+assert.equal(run([...header, first, changed]).rows[1].round, 'Round 2');
 assert.equal(run([...header, changed]).rows[0].valid, false);
 const scheduled = run([...header, first], {
   eligible: [first[4], m[4][4]],
@@ -129,5 +152,5 @@ console.log(
   input.length,
   'assessments,',
   c.pairs,
-  'matched pairs, grouped rates, duplicates, schedule and empty states.',
+  'matched pairs, grouped rates, formula recovery, roster, schedule and empty states.',
 );
