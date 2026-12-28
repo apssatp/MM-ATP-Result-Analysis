@@ -52,6 +52,7 @@ const labels = {
   excluded: 'Excluded totals',
   rank: 'Rank',
   serial: 'Sl. No.',
+  schoolCount: 'No. of Schools',
   totalSchools: 'Total Schools',
   schoolsSent: 'No. of Schools Submitted',
   schoolsPending: 'No. of Pending Schools',
@@ -258,7 +259,7 @@ function paint(t) {
       })
       .join('');
   const total = (t.shownTotal = totalRow(t));
-  const tableCls = cols.includes('schoolsPct')
+  const tableCls = !isMandalStar && cols.includes('schoolsPct')
     ? isMandalSub ? 'submission-table mandal-sub-table' : 'submission-table'
     : isMandalStar ? 'mandal-star-table' : '';
   el.innerHTML =
@@ -321,6 +322,12 @@ function paint(t) {
       );
     }
     if (isMandalStar) {
+      if(x._schoolRows && ['schoolCount','schoolsSent','schoolsPct'].includes(k)){
+        const all=k==='schoolCount'||k==='schoolsPct';
+        const list=[...A.group(x._schoolRows,['code']).values()].map(a=>({...a[0],status:a.every(r=>r.status==='Submitted')?'Submitted':'Pending'}))
+          .filter(r=>all||r.status==='Submitted').map(({school,division,mandal,management,status})=>({school,division,mandal,management,status}));
+        return showPendingSchoolsList(labels[k]+' · '+x.department,list);
+      }
       if (k === 'mandal' && !D.publicOnly && x.mandal) return focusGroup('mandal', x);
       if (x._rows) return drill((labels[k] || k) + ' · ' + x.mandal, selectCount(x._rows, k));
       return;

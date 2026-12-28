@@ -848,10 +848,10 @@ td:first-child {
 .mandal-star-table th:first-child{min-width:45px}
 .mandal-star-table :is(td,th):nth-child(2){text-align:left;white-space:nowrap}
 .mandal-star-table tbody tr:nth-child(even){background:#f7fafe}
-.mandal-star-table td:nth-child(6),.mandal-star-table td:nth-child(7){color:#007354!important;font-weight:600}
-.mandal-star-table td:nth-child(8),.mandal-star-table td:nth-child(9){color:#b55400!important}
-.mandal-star-table td:nth-child(10),.mandal-star-table td:nth-child(11){color:#be2d3c!important}
-.mandal-star-table td:nth-child(5){color:#475569!important}
+.mandal-star-table td:nth-last-child(6),.mandal-star-table td:nth-last-child(5){color:#007354!important;font-weight:600}
+.mandal-star-table td:nth-last-child(4),.mandal-star-table td:nth-last-child(3){color:#b55400!important}
+.mandal-star-table td:nth-last-child(2),.mandal-star-table td:nth-last-child(1){color:#be2d3c!important}
+.mandal-star-table td:nth-last-child(7){color:#475569!important}
 tfoot td .pending-link{background:#fff7ed;border-color:#f59e0b}
 #filters select {max-width:min(240px,85vw)}
 
@@ -1191,11 +1191,12 @@ function publicGroupedStars(department){
   sortMandalStars(records);
   const parent=mode==='mandal'?{summary,academics}:regionData();
   const total=absentFilter?summary(academics.filter(active)):parent.summary(parent.academics);
-  const key=department?'department':'mandal';
+  if(department)addDepartmentCounts(records,total,statuses);
+  const key=department?departmentColumns:'mandal';
   const note=hidden.length?' Figures for small groups are withheld to protect individual schools. Totals use the full selection when available.':'';
   return tools(absentFilterPicker(),btn(pages[department?22:23],department?'go(22)':'go(23)',department?'award':'landmark'),
     btn('Mandal-wise Submission Report','go(21)','building'),btn('Reset filters','resetPending()','rotate-ccw'))+
-    info(num(total.enrolled)+' enrolled across '+num(chosen.length)+(department?' departments':' Mandals')+'. Counts are averages per valid exam. Percentages use attendance only. Sorted by Shining %, then Raising %.'+note)+
+    info(num(total.enrolled)+' enrolled across '+num(chosen.length)+(department?' departments':' Mandals')+'. Star counts are averages per valid exam. Star percentages use attendance only. Sorted by Shining %, then Raising %.'+(department?departmentNote:'')+note)+
     table(pages[department?23:22],records,'serial '+key+' enrolled avgPresent avgAbsent high shine mid raise low bloom',total)+
     chart((department?'Department':'Mandal')+'-wise star distribution',records,'shine raise bloom','stack');
 }
@@ -2114,6 +2115,7 @@ const labels = {
   excluded: 'Excluded totals',
   rank: 'Rank',
   serial: 'Sl. No.',
+  schoolCount: 'No. of Schools',
   totalSchools: 'Total Schools',
   schoolsSent: 'No. of Schools Submitted',
   schoolsPending: 'No. of Pending Schools',
@@ -2320,7 +2322,7 @@ function paint(t) {
       })
       .join('');
   const total = (t.shownTotal = totalRow(t));
-  const tableCls = cols.includes('schoolsPct')
+  const tableCls = !isMandalStar && cols.includes('schoolsPct')
     ? isMandalSub ? 'submission-table mandal-sub-table' : 'submission-table'
     : isMandalStar ? 'mandal-star-table' : '';
   el.innerHTML =
@@ -2383,6 +2385,12 @@ function paint(t) {
       );
     }
     if (isMandalStar) {
+      if(x._schoolRows && ['schoolCount','schoolsSent','schoolsPct'].includes(k)){
+        const all=k==='schoolCount'||k==='schoolsPct';
+        const list=[...A.group(x._schoolRows,['code']).values()].map(a=>({...a[0],status:a.every(r=>r.status==='Submitted')?'Submitted':'Pending'}))
+          .filter(r=>all||r.status==='Submitted').map(({school,division,mandal,management,status})=>({school,division,mandal,management,status}));
+        return showPendingSchoolsList(labels[k]+' · '+x.department,list);
+      }
       if (k === 'mandal' && !D.publicOnly && x.mandal) return focusGroup('mandal', x);
       if (x._rows) return drill((labels[k] || k) + ' · ' + x.mandal, selectCount(x._rows, k));
       return;
@@ -4115,6 +4123,27 @@ function absentFilterPicker() {
     "absentFilter=this.selectedIndex===1?'with':this.selectedIndex===2?'none':'';render()",
   );
 }
+const departmentColumns='department schoolCount schoolsSent schoolsPct';
+const departmentNote=' A school is submitted only if it submitted every selected exam. The absences filter applies to academic figures only.';
+function addDepartmentCounts(records,total,due){
+  const counts=new Map();
+  for(const x of due){
+    if(!counts.has(x.management))counts.set(x.management,new Map());
+    const schools=counts.get(x.management);
+    schools.set(x.code,schools.get(x.code)!==false && x.status==='Submitted');
+  }
+  let n=0,sent=0;
+  function assign(row,schoolCount,schoolsSent){
+    Object.assign(row,{schoolCount,schoolsSent,schoolsPct:schoolCount?100*schoolsSent/schoolCount:null});
+  }
+  for(const row of records){
+    const schools=counts.get(row.department)||new Map();
+    const complete=[...schools.values()].filter(Boolean).length;
+    assign(row,schools.size,complete);
+    n+=schools.size;sent+=complete;
+  }
+  if(total)assign(total,n,sent);
+}
 function groupedStarReport(key) {
   const department=key==='management', title=department?'Department':'Mandal';
   const due = rows.filter((x) => x.expected);
@@ -4137,6 +4166,7 @@ function groupedStarReport(key) {
       ...s,
       [key]:name,
       department:name,
+      _schoolRows:department?baseRows:null,
       division,
       _name:name,
       enrolled: baseStats.enrolled,
@@ -4159,7 +4189,8 @@ function groupedStarReport(key) {
         avgAbsent: totalActive.avgAbsent != null ? Math.round(totalActive.avgAbsent) : null,
       }
     : null;
-  const cols = 'serial '+(department?'department':'mandal')+' enrolled avgPresent avgAbsent high shine mid raise low bloom';
+  if(department)addDepartmentCounts(records,totalRowObj,due);
+  const cols = 'serial '+(department?departmentColumns:'mandal')+' enrolled avgPresent avgAbsent high shine mid raise low bloom';
   return (
     tools(
       absentFilterPicker(),
@@ -4172,7 +4203,7 @@ function groupedStarReport(key) {
         num(totalBase.enrolled) +
         ' across ' +
         num(totalBase.schools) +
-        ' schools. Average Attendance, Average Absents, and star counts are integers. Percentages are calculated on Attendance only (excluding absentees). Sorted by Shining % descending, then Raising % descending.',
+        ' schools. Average Attendance, Average Absents, and star counts are integers. Percentages are calculated on Attendance only (excluding absentees). Sorted by Shining % descending, then Raising % descending.'+(department?departmentNote:''),
     ) +
     table(title+'-wise Star Rating Report', records, cols, totalRowObj) +
     chart(

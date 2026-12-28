@@ -21,12 +21,15 @@ for(const g of snapshot.departments){
  await p.waitForSelector('.mandal-star-table');
  const list=await p.evaluate(()=>tables[0].list);
  assert.equal(list.length,10);
+ assert.deepEqual(await p.evaluate(()=>tables[0].cols.slice(2,5)),['schoolCount','schoolsSent','schoolsPct']);
+ assert.deepEqual(await p.evaluate(()=>{const x=tables[0].total;return [x.schoolCount,x.schoolsSent,x.schoolsPct]}),[415,264,100*264/415]);
  assert.equal(list.reduce((n,x)=>n+x.enrolled,0),19753);
  for(const [i,x] of list.entries()){
   if(i)assert.ok(x.shine<=list[i-1].shine);
   const expected=A.stats(d.rows.filter(r=>r.management===x.department));
   if(local)for(const k of ['avgPresent','avgAbsent'])expected[k]=Math.round(expected[k]);
   assert.deepEqual(pick(x),pick(expected));
+  assert.deepEqual([x.schoolCount,x.schoolsSent,x.schoolsPct],[expected.schools,expected.complete,100*expected.complete/expected.schools]);
  }
  console.log('Matched all 10 department rows');
  await p.evaluate(()=>go(0));
@@ -44,6 +47,8 @@ for(const g of snapshot.departments){
   assert.deepEqual(await p.evaluate(keys=>keys.map(k=>o[k]),keys),pick(A.stats(d.rows.filter(x=>x.management==='MPP_ZPP SCHOOLS'&&x.division==='Anantapur'&&x.round==='Round 2'&&x.subject==='English')),keys));
   await p.evaluate(()=>{go(23)});
   assert.equal(await p.evaluate(()=>tables[0].list.length),1);
+ const group=A.stats(d.rows.filter(x=>x.management==='MPP_ZPP SCHOOLS'&&x.division==='Anantapur'&&x.round==='Round 2'&&x.subject==='English'));
+ assert.deepEqual(await p.evaluate(()=>{const x=tables[0].list[0];return [x.schoolCount,x.schoolsSent,x.schoolsPct]}),[group.schools,group.complete,100*group.complete/group.schools]);
   await p.evaluate(()=>{resetPending();go(23)});
   await p.setViewportSize({width:390,height:844});await p.waitForTimeout(250);
   assert.ok(await p.evaluate(()=>document.body.scrollWidth<=innerWidth));
