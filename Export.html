@@ -47,8 +47,8 @@ function download(id, mode) {
   const cols = t.cols,
     head = cols.map((k) => labels[k] || k),
     total = t.shownTotal;
-  const body = t.list.map((x) => cols.map((k) => fmt(k, x[k])));
-  if (total) body.push(cols.map((k, j) => (!j ? 'Total' : total[k] == null ? '' : fmt(k, total[k]))));
+  const body = t.list.map((x) => cols.map((k) => displayCell(x,k)));
+  if (total) body.push(cols.map((k, j) => (!j ? 'Total' : displayCell(total,k,true))));
   const file = t.title.replace(/[^a-z0-9 -]/gi, '_');
   const data = [...meta.map((v) => [v]), head, ...body];
   if (mode === 1) {
@@ -81,7 +81,7 @@ function download(id, mode) {
         k === 'note'
           ? 112
           : Math.max(
-              18,
+              body.some(row=>row[cols.indexOf(k)]===withheldText)?28:18,
               (labels[k] || k).length + 4,
               ['school', 'reason', 'action', 'management'].includes(k) ? 45 : 0,
             ),
@@ -93,7 +93,7 @@ function download(id, mode) {
         const cell = sheet[XLSX.utils.encode_cell({ r, c })],
           heading = r === meta.length || r === 0,
           k = cols[c],
-          val = t.list[r - meta.length - 1]?.[k] ?? (r === data.length - 1 && total ? total[k] : null);
+          val = (r === data.length - 1 && total ? total : t.list[r - meta.length - 1])?.[k];
         if (r > meta.length && typeof val === 'number' && v !== 'Total') {
           cell.v = pctKeys.includes(k)
             ? val / 100
@@ -157,7 +157,7 @@ function download(id, mode) {
   const review = t.cols[0] === 'note',
     unicode = /[\u0c00-\u0c7f]/.test(JSON.stringify(data));
   if (mode === 2 && !unicode && window.jspdf) {
-    const pdf = new jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const pdf = new jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: cols.length>13?'a3':'a4' });
     if (pdf.autoTable) {
       pdf.setFontSize(10);
       const lines = meta.flatMap((x) => pdf.splitTextToSize(x, 270));
@@ -170,7 +170,7 @@ function download(id, mode) {
         styles: { fontSize: review ? 11 : 8, cellPadding: 1.4, minCellWidth: review ? 0 : 19 },
         headStyles: { fillColor: [13, 43, 77] },
         horizontalPageBreak: true,
-        horizontalPageBreakRepeat: 0,
+        horizontalPageBreakRepeat: [22,23].includes(moduleId)?[0,1]:0,
         showHead: 'everyPage',
         didParseCell: (e) => {
           if (e.section === 'body') e.cell.styles.textColor = colors(cols[e.column.index]);

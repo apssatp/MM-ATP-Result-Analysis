@@ -255,7 +255,7 @@ function go(i) {
     metric = 'shine';
   moduleId = i;
 
-  if (innerWidth <= 950) document.body.classList.remove('toggle');
+  if (mobileNav.matches && document.body.classList.contains('toggle'))setNavigation(false);
   window.scrollTo(0, 0);
   render();
 }
@@ -271,6 +271,7 @@ function scopeText() {
       .filter((k) => F[k].length)
       .map((k) => labels[k] + ' = ' + F[k].map((v) => labels[v] || v).join(', '))
       ;
+  if(absentFilter&&[22,23].includes(moduleId))parts.push(absentFilter==='with'?'With absences':'No absences');
   if(quick)parts.push('School submission = '+quick);
   return parts.join(' · ') || 'All records';
 }
@@ -377,13 +378,13 @@ function cards(keys, stars = false) {
               low: 'star',
             }[k] || 'arrow-up-right',
           ) +
-          '</div><strong style="color:' +
+          '</div><strong class="'+(displayCell(o,k)===withheldText?'withheld':'')+'" style="color:' +
           colors(k) +
           '">' +
-          fmt(k, v) +
+          displayCell(o,k) +
           '</strong><small>' +
-          (bands[k] ? percent(o[rate]) + (['high','mid','low'].includes(k) && o.appeared ? ' of attendees' : '') + (caption ? ' · ' : '') : '') +
-          (caption || '') +
+          (bands[k] && !o.withheld ? percent(o[rate]) + (['high','mid','low'].includes(k) && o.appeared ? ' of attendees' : '') + (caption ? ' · ' : '') : '') +
+          (displayCell(o,k)===withheldText?'':caption || '') +
           '</small>' +
           (d != null ? '<small>' + trend(rate, d) + ' vs prior</small>' : '') +
           (stars
@@ -416,7 +417,7 @@ function targets() {
   }));
   return (
     chart('Achievement and planning targets', g, 'share target', 'bullet') +
-    info('Raising Stars · '+percent(o.raise)+' of attendees · Planning reference '+percent(D.targets.raise)+'. The default 35% comes from the 95% target for scores of 10+ minus the 60% Shining target.') +
+    info('Raising Stars · '+displayCell(o,'raise')+' of attendees · Planning reference '+percent(D.targets.raise)+'. The default 35% comes from the 95% target for scores of 10+ minus the 60% Shining target.') +
     (D.publicOnly ? '' :
     info(
       'Planning estimates using current denominators · Additional attendance ' +
@@ -707,7 +708,7 @@ function submissions() {
   );
 }
 function starBasis(){
-  return info('Unique enrolment '+num(o.enrolled)+' · Average stars per exam '+num(o.starTotal)+' · '+num(o.coveredExams)+' valid exams · Percentages use actual attendance.');
+  return info('Unique enrolment '+displayCell(o,'enrolled')+' · Average stars per exam '+displayCell(o,'starTotal')+' · '+displayCell(o,'coveredExams')+' valid exams · Percentages use actual attendance.');
 }
 function stars() {
   return (
@@ -998,6 +999,7 @@ function absentFilterPicker() {
     "absentFilter=this.selectedIndex===1?'with':this.selectedIndex===2?'none':'';render()",
   );
 }
+const starColumns='enrolled avgPresent avgAbsent high shine mid raise low bloom above pass';
 const departmentColumns='department schoolCount schoolsSent schoolsPct';
 const departmentNote=' A school is submitted only if it submitted every selected exam. The absences filter applies to academic figures only.';
 function addDepartmentCounts(records,total,due){
@@ -1044,6 +1046,7 @@ function groupedStarReport(key) {
       _schoolRows:department?baseRows:null,
       division,
       _name:name,
+      schoolCount:baseStats.schools,
       enrolled: baseStats.enrolled,
       avgPresent: s.avgPresent != null ? Math.round(s.avgPresent) : null,
       avgAbsent: s.avgAbsent != null ? Math.round(s.avgAbsent) : null,
@@ -1059,13 +1062,14 @@ function groupedStarReport(key) {
         ...totalActive,
         serial: '',
         [key]: 'Total',
+        schoolCount:totalBase.schools,
         enrolled: totalBase.enrolled,
         avgPresent: totalActive.avgPresent != null ? Math.round(totalActive.avgPresent) : null,
         avgAbsent: totalActive.avgAbsent != null ? Math.round(totalActive.avgAbsent) : null,
       }
     : null;
   if(department)addDepartmentCounts(records,totalRowObj,due);
-  const cols = 'serial '+(department?departmentColumns:'mandal')+' enrolled avgPresent avgAbsent high shine mid raise low bloom';
+  const cols = 'serial '+(department?departmentColumns:'mandal schoolCount')+' '+starColumns;
   return (
     tools(
       absentFilterPicker(),
@@ -1174,6 +1178,7 @@ const dailyNote='Attendance uses reported students. Star percentages use attende
 function dailyTotal(list){
   const sum=k=>list.reduce((n,x)=>n+(x[k]??0),0);
   const total={daySent:sum('daySent'),dayPending:sum('dayPending')};
+  if(list.some(x=>x.withheld))return {...total,withheld:true};
   if(!list.some(x=>x.dayPresent!=null))return total;
   for(const k of ['dayPresent','dayAbsent','dayHigh','dayMid','dayLow'])total[k]=sum(k);
   const n=total.dayPresent,reported=n+total.dayAbsent;
@@ -1192,11 +1197,11 @@ function dayReport(exams,schools,privateOnly=false){
   });
   const total=dailyTotal(list);
   const summary=[['Schools',schools],['Exams',list.length],['Attendance',percent(total.attendance)],['Shining',percent(total.shine)],['Raising',percent(total.raise)],['Blooming',percent(total.bloom)]];
-  const cards='<div class="daily-summary">'+summary.slice(0,privateOnly?2:6).map(([label,v])=>'<div><span>'+label+'</span><strong>'+esc(v)+'</strong></div>').join('')+'</div>';
+  const cards='<div class="daily-summary">'+summary.slice(0,privateOnly?2:6).map(([label,v],i)=>'<div><span>'+label+'</span><strong>'+esc(i>1&&total.withheld?withheldText:v)+'</strong></div>').join('')+'</div>';
   const show=list.some(x=>x.dayPresent!=null);
   const columns='serial date daySent dayPending subject round'+(privateOnly?'':' dayPresent dayAbsent attendance dayHigh shine dayMid raise dayLow bloom');
   const note=privateOnly?'Individual school results are private. Attendance and star trends are available in the private dashboard.':
-    dailyNote+(list.some(x=>x.withheld)?' Small-group figures are withheld and excluded from academic totals.':'');
+    dailyNote+(list.some(x=>x.withheld)?' Academic totals containing protected groups are withheld.':'');
   return cards+(show?chart('Attendance and star trends',list,'attendance shine raise bloom','daily'):'')+info(note)+
     table('Day-wise Report',list,columns,total);
 }
@@ -1327,7 +1332,7 @@ function content() {
       ...A.stats(group),date:group[0].date,subject:group[0].subject,round:group[0].round
     })),o.schools);
     case 18:return info(num(groups('code').length)+' schools in selection · '+num(D.roster.length)+' unique roster codes')+table('School directory',groups('code'),identity+' expected sent explicit missing pending submission',o);
-    case 19:return tools(btn('All undated records','reset(true)'))+info('Review missing dates in Master AC. These records do not affect dated totals or create missing submissions.')+table('Undated assessments',D.undated.filter(x=>match(x,['date'])&&(!eligibleCodes||eligibleCodes.has(x.code))),'row '+identity+' subject round status origin');
+    case 19:return tools(btn('All undated records','reset(true)'))+info('Review missing dates in Master AC. These records do not affect dated totals or create missing submissions.')+table('Undated assessments',D.undated.filter(x=>match(x)&&(!eligibleCodes||eligibleCodes.has(x.code))),'row '+identity+' subject round status origin');
     case 17:
       return (
         info(
@@ -1388,7 +1393,7 @@ function render(open) {
       : '');
   const coverage =
     (D.confirmed
-      ? 'Roster coverage · '+num(D.roster.length)+' schools'
+      ? 'Roster coverage · '+num(o.schools||0)+' schools'
       : 'Among Recorded Assessments · Full coverage unconfirmed') +
     ' · ' +
     num(o.valid) +
@@ -1426,10 +1431,34 @@ by('actions').innerHTML =
       ),
     )
     .join('');
-document.querySelector('.brand').onclick = () => document.body.classList.remove('toggle');
-document.addEventListener('pointerdown', (e) => {
-  if (innerWidth <= 950 && !e.target.closest('aside') && document.body.classList.contains('toggle'))
-    document.body.classList.remove('toggle');
+const mobileNav=matchMedia('(max-width: 950px)');
+function setNavigation(open){
+  const mobile=mobileNav.matches, drawer=mobile&&open;
+  document.body.classList.toggle('toggle',mobile?open:!open);
+  by('navOpen').setAttribute('aria-expanded',String(open));
+  document.querySelector('main').inert=drawer;
+  const active=by('nav').querySelector('.on');
+  if(drawer){
+    document.querySelectorAll('#filters details[open]').forEach(el=>el.open=false);
+    by('navClose').focus({preventScroll:true});
+    active?.scrollIntoView({block:'nearest'});
+  }else if(mobile&&document.activeElement!==by('navOpen')){
+    by('navOpen').focus({preventScroll:true});
+  }
+}
+by('navOpen').onclick=()=>setNavigation(by('navOpen').getAttribute('aria-expanded')!=='true');
+by('navShade').onclick=by('navClose').onclick=()=>setNavigation(false);
+by('navOpen').setAttribute('aria-expanded',String(!mobileNav.matches));
+mobileNav.addEventListener('change',()=>setNavigation(!mobileNav.matches));
+document.addEventListener('keydown',e=>{
+  if(!mobileNav.matches||!document.body.classList.contains('toggle'))return;
+  if(e.key==='Escape')setNavigation(false);
+  if(e.key==='Tab'){
+    const first=by('navClose'),last=by('nav').querySelector('button:last-child')||first;
+    if(document.activeElement===(e.shiftKey?first:last)){
+      e.preventDefault();(e.shiftKey?last:first).focus();
+    }
+  }
 });
 function tick() {
   by('clock').textContent = now();
@@ -1437,7 +1466,7 @@ function tick() {
 tick();
 setInterval(tick, 30000);
 function refreshInBackground(){
-  if(busy||by('detail').open||document.querySelector('details[open]'))return;
+  if(busy||by('detail').open||document.querySelector('details[open]')||mobileNav.matches&&document.body.classList.contains('toggle'))return;
   if(typeof checkPublication==='function')return checkPublication();
   load(false,true);
 }

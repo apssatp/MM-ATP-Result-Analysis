@@ -1,4 +1,13 @@
+// Never authorize from request parameters, workbook link visibility or cached data.
+function requireOfficial_() {
+  const email = Session.getActiveUser().getEmail().trim().toLowerCase();
+  const allowed = (PropertiesService.getScriptProperties().getProperty('OFFICIAL_EMAILS') || '')
+    .toLowerCase().split(/[,;\s]+/).filter(Boolean);
+  if (!email || email !== Session.getEffectiveUser().getEmail().trim().toLowerCase() || !allowed.includes(email))
+    throw Error('Access restricted to authorised officials.');
+}
 function doGet() {
+  requireOfficial_();
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
     .setTitle('Mission March – 2027')
@@ -11,11 +20,12 @@ function shared_() {
   return '<script>' + [analytics_, review_].map((f) => f.toString()).join('\n') + '</script>';
 }
 function loadDashboard(force) {
+  requireOfficial_();
   // Always check spreadsheet access under the requesting user's identity.
   if (!CONFIG.id) throw Error('Set SPREADSHEET_ID in Project Settings > Script properties.');
   const book = SpreadsheetApp.openById(CONFIG.id);
   const cache = CacheService.getUserCache(),
-    key = 'mm27-calendar-v3-' + Utilities.formatDate(new Date(), CONFIG.zone, 'yyyyMMdd');
+    key = 'mm27-calendar-v4-' + Utilities.formatDate(new Date(), CONFIG.zone, 'yyyyMMdd');
   const lock = LockService.getUserLock();
   lock.waitLock(25000);
   try {

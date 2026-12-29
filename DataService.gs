@@ -4,6 +4,8 @@ function prepare_(master, list, today, c) {
         .trim()
         .replace(/\s+/g, ' '),
     norm = (v) => str(v).toLowerCase();
+  const managementName = v => str(v).toUpperCase().replace(/\s*_\s*/g,'_');
+  const schoolCode = v => str(v).replace(/\s/g,'');
   const district = (v) => (/^anant[h]?apur(am[u]?)?$/i.test(str(v)) ? 'Ananthapuramu' : str(v));
   const number = (v) => (/^-?\d+$/.test(str(v)) && Number.isSafeInteger(+v) ? +v : null);
   const date = (v) => {
@@ -21,8 +23,10 @@ function prepare_(master, list, today, c) {
   if (
     !header ||
     !list.length ||
-    [4, 6, 28, 29, 30].map((i) => norm(header[i])).join('|') !==
-      'school code|total students|date|absenties|subject' ||
+    [3,4,6,30].map(i=>norm(header[i])).join('|') !== 'mandal name|school code|total students|subject' ||
+    !['date','exam date'].includes(norm(header[28])) ||
+    !['absenties','absentees'].includes(norm(header[29])) ||
+    !['management','round'].includes(norm(header[31])) ||
     norm(list[0][5]) !== 'udise code'
   )
     throw Error('Source headings changed. Verify Master and List.');
@@ -44,7 +48,7 @@ function prepare_(master, list, today, c) {
     if (str(header[i]) && !bands.has(norm(header[i]))) band(str(header[i]), i);
   const round = (v) => str(v).replace(/^round\s*0*(\d+)$/i, 'Round $1');
   const pair = (r, s, d) => JSON.stringify([r, s, d]),
-    key = (x) => JSON.stringify([x.code, x.round, x.subject, x.date]);
+    key = (x) => JSON.stringify([x.code, x.date, x.subject]);
   const directory = new Map(),
     schools = new Map(),
     records = new Map(),
@@ -52,7 +56,7 @@ function prepare_(master, list, today, c) {
     eligible = new Set(c.eligible.map(str)),
     schedule = new Map();
   for (const a of list.slice(1)) {
-    const code = str(a[5]);
+    const code = schoolCode(a[5]);
     if (official && code && (number(a[8])===null || number(a[8])<0 || directory.has(code)))
       throw Error('Check School Master for duplicate codes or invalid TotalStudents values.');
     if (code)
@@ -61,7 +65,7 @@ function prepare_(master, list, today, c) {
         district: district(a[0]),
         mandal: str(a[2]),
         school: str(a[4]),
-        management: str(official?a[11]:a[16] || a[7]),
+        management: managementName(official?a[11]:a[16] || a[7]),
         total: number(official?a[8]:a[9]),
         division: '',
       });
@@ -90,7 +94,7 @@ function prepare_(master, list, today, c) {
   }
   if(official && autoRoster)for(const code of directory.keys())eligible.add(code);
   for(const row of master.slice(3)){
-    const code=str(row[4]);
+    const code=schoolCode(row[4]);
     if(!code || (eligible.size&&!eligible.has(code)))continue;
     const d=date(row[28]),subject=norm(row[30]);
     if(str(row[2]))divisions.set(norm(row[3]),str(row[2]));
@@ -103,18 +107,20 @@ function prepare_(master, list, today, c) {
   for(const ref of directory.values())ref.division=divisions.get(norm(ref.mandal))||'';
   master.slice(3).forEach((a, j) => {
     if (!a.slice(1).some((v) => str(v))) return;
-    const code = str(a[4]),
+    const code = schoolCode(a[4]),
       ref = directory.get(code),
       b = bands.get(norm(a[30]));
+    const reportedManagement = managementName(norm(header[31])==='management'?a[31]:a[33]);
     const markTotal = a.slice(7,28).reduce((sum,v)=>sum+Number(v||0),0);
     const x = {
       row: j + 4,
       code,
       district: district(a[1] || ref?.district),
-      division: str(a[2]),
+      division: ref?.division || str(a[2]),
       mandal: str(ref?.mandal || a[3]),
       school: str(ref?.school || a[5]),
-      management: str(ref?.management || a[33] || a[31]),
+      management: reportedManagement === ref?.management ? reportedManagement : ref?.management || reportedManagement,
+      reportedManagement,
       rosterTotal:official?ref?.total:null,
       total: number(a[6]),
       date: date(a[28]),
@@ -134,6 +140,8 @@ function prepare_(master, list, today, c) {
     if (!code) check('Missing school code', 'Check List F');
     else if (!ref) check('Code missing from List', 'Verify UDISE');
     if (!str(a[3])) check('Missing Mandal', 'Verify Master D');
+    if(ref && norm(a[3]) && norm(a[3])!==norm(ref.mandal))check('Mandal mismatch','Verify Master D against School Master. Roster Mandal used.');
+    if(ref && reportedManagement!==ref.management)check('Management mismatch','Verify Master AF against School Master. Roster management used.');
     if (!x.management) check('Missing management', 'Verify School Master L');
     if (ref && ref.total !== x.total && !schools.has(code))
       check('Roster enrolment differs', 'Compare Master G against School Master TotalStudents (' + ref.total + ')');
@@ -203,6 +211,7 @@ function prepare_(master, list, today, c) {
           'mid',
           'high',
           'absent',
+          'reportedManagement',
           'management',
           'mandal',
           'division',
@@ -226,7 +235,7 @@ function prepare_(master, list, today, c) {
   for(const x of records.values())x.eligible=eligible.has(x.code);
   const roster=[];
   for (const code of eligible) {
-    const s = schools.get(code) || directory.get(code);
+    const s = official ? directory.get(code) : schools.get(code) || directory.get(code);
     if (!s) throw Error('Eligible code not found in Master or List: ' + code);
     roster.push({code,school:s.school,division:s.division,mandal:s.mandal,management:s.management,district:s.district});
     for (const t of schedule.values()) {

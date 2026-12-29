@@ -28,6 +28,7 @@ aside {
 main {
   margin-left: var(--rail);
 }
+#navShade,#navClose{display:none}
 .toggle aside {
   display: none;
 }
@@ -393,22 +394,11 @@ pre {
   color: #52677f;
 }
 @media (max-width: 950px) {
-  aside {
-    display: none;
-    top: 60px;
-    box-shadow: 10px 10px 40px #112b4a44;
-  }
+  aside {display:none}
   main {
     margin: 0;
   }
-  .toggle aside {
-    display: block;
-  }
-  .toggle header {
-    position: sticky;
-    top: 0;
-    z-index: 9;
-  }
+
   #clock {
     display: none;
   }
@@ -666,29 +656,28 @@ h2 {
   header {
     min-height: 62px;
   }
-  .toggle aside {
-    top: 62px;
+  body.toggle,html:has(body.toggle){overflow:hidden}
+  .toggle #navShade{display:block;position:fixed;inset:0;background:#06193299;z-index:50;touch-action:none}
+  .toggle aside{
+    display:flex;flex-direction:column;inset:0 auto auto 0;
+    height:100vh;height:100dvh;width:min(352px,92vw);
+    z-index:51;overflow:hidden;box-shadow:6px 0 30px #06193240;
+    padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left)
   }
-  .toggle header {
-    position: static;
-  }
-  .toggle aside {
-    top: 0;
-    box-shadow: 0 0 0 100vw #051c395c;
-  }
-  .toggle main {
-    pointer-events: none;
-  }
-  .brand {
-    cursor: pointer;
-  }
-  .toggle .brand:after {
-    content: '×';
-    position: absolute;
-    right: 8px;
-    top: 0;
-    font-size: 22px;
-  }
+  aside .brand{height:auto;flex:none;padding:14px;gap:10px;white-space:normal}
+  aside .brand small{font-size:13px;color:#c6def5}
+  .toggle #navClose{display:flex;flex:none;margin-left:auto;width:44px;height:44px;
+    background:#183b60;border:1px solid #527393;color:white;font:26px/1 Arial;padding:0}
+  #navOpen{min-height:44px;min-width:44px}
+  #navOpen svg{width:21px;height:21px}
+  aside nav{min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+    padding:8px 12px calc(20px + env(safe-area-inset-bottom));scroll-padding-block:12px}
+  aside nav button{min-height:48px;padding:11px 12px;font-size:15px;line-height:1.35;
+    color:#f1f6ff;font-weight:500;gap:12px;white-space:normal}
+  aside nav button svg{width:19px;height:19px;color:#c6def5}
+  aside nav small{font-size:11px;color:#abceef;letter-spacing:1.3px;margin:19px 12px 7px}
+  aside nav button.on{background:#145b9f;font-weight:700;box-shadow:inset 4px 0 #ffce81}
+  aside nav button:focus-visible,#navClose:focus-visible{outline:2px solid #ffce81;outline-offset:-2px}
 }
 @media (max-width: 650px) {
   header {
@@ -841,10 +830,55 @@ td:first-child {
 .mandal-star-table th:first-child{min-width:45px}
 .mandal-star-table :is(td,th):nth-child(2){text-align:left;white-space:nowrap}
 .mandal-star-table tbody tr:nth-child(even){background:#f7fafe}
-.mandal-star-table td:nth-last-child(6),.mandal-star-table td:nth-last-child(5){color:#007354!important;font-weight:600}
-.mandal-star-table td:nth-last-child(4),.mandal-star-table td:nth-last-child(3){color:#b55400!important}
-.mandal-star-table td:nth-last-child(2),.mandal-star-table td:nth-last-child(1){color:#be2d3c!important}
-.mandal-star-table td:nth-last-child(7){color:#475569!important}
+.mandal-star-table td[data-field=high],.mandal-star-table td[data-field=shine]{font-weight:600}
+td.withheld{color:#526780!important;font-size:12px;white-space:normal;min-width:104px;text-align:center;line-height:1.35}
+.card strong,.daily-summary strong{overflow-wrap:anywhere}
+.card strong.withheld{font-size:16px}
+.mandal-star-table td.withheld[colspan]{text-align:left;padding-left:12px;background:#f6f8fb}
+.mandal-star-table td.withheld[colspan] span{position:sticky;left:120px;display:inline-block;max-width:145px}
+@media screen and (max-width:600px){
+  .scroll:has(.single-group){max-height:none;overflow:visible}
+  .single-group,.single-group tbody,.single-group tr{display:block}
+  .single-group thead,.single-group tfoot,.single-group td:first-child{display:none}
+  .mandal-star-table.single-group tbody td:not(:first-child){
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    position:static;max-width:none;white-space:normal;text-align:right;
+    font-weight:600;font-size:13px;padding:10px 8px
+  }
+  .single-group td[data-label]:before{content:attr(data-label);font-weight:500;color:#45617d;text-align:left}
+  .single-group td.withheld[colspan] span{position:static;max-width:none}
+}
+@media screen and (max-width:480px){
+  #filters select[aria-label=Management]{grid-column:1/-1}
+  #filters select[aria-label=Mandal]{grid-column:1}
+  #filters:has(select) #fschool{grid-row:3;grid-column:2}
+  #filters:has(select) button:last-child{grid-column:1/-1}
+}
+@media screen and (max-width:950px){
+  #filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;position:relative}
+  #filters :is(select,summary,button){width:100%;min-width:0;max-width:100%;min-height:40px}
+  #filters details{min-width:0}
+  #filters summary{display:flex;align-items:center;gap:4px}
+  #filters summary span{flex:1;min-width:0}
+  #filters .pop{width:min(92vw,420px);max-height:72dvh;overflow:auto}
+  #filters .pop button{width:auto}
+  .tools>*{max-width:100%;white-space:normal}
+  .panel .line:has(input[type=search]) h2{flex:1 0 100%;margin-bottom:6px}
+  .panel .line input[type=search]{min-width:0;flex:1 1 84px}
+  .panel .line .compact{min-width:35px;min-height:38px}
+  .scroll{overscroll-behavior-inline:contain}
+  #filters select{padding-inline:7px;text-overflow:ellipsis}
+  .tools:has(.lucide-award,.lucide-building){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:8px}
+  .tools:has(.lucide-award,.lucide-building) button{justify-content:flex-start;min-height:40px;text-align:left}
+  .mandal-star-table :is(td,th):nth-child(2){white-space:normal;min-width:106px;max-width:30vw;overflow-wrap:anywhere}
+  .mandal-star-table :is(th,td):first-child{left:auto}
+  .mandal-star-table td:nth-child(2){position:sticky;left:0;background:#f1f6fd;z-index:1}
+  .mandal-star-table th:nth-child(2){left:0;z-index:3}
+  .mandal-star-table :is(td,th){font-size:12px;padding:9px 7px}
+}
+@media screen and (min-width:651px) and (max-width:950px){
+  #filters{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 tfoot td .pending-link{background:#fff7ed;border-color:#f59e0b}
 #filters select {max-width:min(240px,85vw)}
 

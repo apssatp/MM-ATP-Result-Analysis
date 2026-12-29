@@ -1,5 +1,7 @@
 <script>
 function chart(title, groups, metrics, type = 'bar') {
+  if(type==='stack'&&groups.length&&groups.every(x=>x.withheld)&&metrics==='shine raise bloom')
+    return '<article class="panel"><h2>'+esc(title)+'</h2><p>'+withheldText+'</p></article>';
   const id = jobs.length;
   jobs.push({ id, title, groups, metrics: fields(metrics), type });
   return (
@@ -15,6 +17,7 @@ function chart(title, groups, metrics, type = 'bar') {
 }
 function savePlot(id) {
   const a = document.createElement('a');
+  if(!plots[id])return;
   a.download = jobs[id].title + '.png';
   a.href = plots[id].getDataURL({ pixelRatio: 2, backgroundColor: '#fff' });
   a.click();
@@ -29,7 +32,7 @@ function draw({ id, title, groups: g, metrics: m, type }) {
     return;
   }
   if (!g.some((x) => m.some((k) => x[k] != null))) {
-    el.innerHTML = '<div class="empty">No comparable results for this selection.</div>';
+    el.innerHTML = '<div class="empty">'+(g.some(x=>x.withheld)?withheldText:'No comparable results for this selection.')+'</div>';
     return;
   }
   const p = (plots[id] = echarts.init(el)),
@@ -58,7 +61,7 @@ function draw({ id, title, groups: g, metrics: m, type }) {
         return [
           x._name,
           ...(x.appeared!=null && m.some(k=>['shine','raise','bloom'].includes(k)) ? ['Star ratings based on '+num(x.appeared)+' present'] : []),
-          ...keys.map((k) => (labels[k] || k) + '  ' + fmt(k, x[k])),
+          ...keys.map((k) => (labels[k] || k) + '  ' + displayCell(x,k)),
           ...['high', 'mid', 'low', 'avgAbsent', 'avgPresent']
             .filter((k) => x[k] != null)
             .map(
@@ -79,7 +82,7 @@ function draw({ id, title, groups: g, metrics: m, type }) {
                   ],
                 ),
             ),
-          'Submitted  ' + num(x.sent) + ' / ' + num(x.expected) + '  ' + percent(x.submission),
+          ...(x.expected!=null?['Submitted  ' + num(x.sent) + ' / ' + num(x.expected) + '  ' + percent(x.submission)]:[]),
         ].join('\n');
       },
     },
@@ -173,7 +176,7 @@ function draw({ id, title, groups: g, metrics: m, type }) {
       ),
     }));
     if (type === 'stack' && m.every((k) => pctKeys.includes(k))) option.yAxis.max = 100;
-    if(type==='stack'&&moduleId===23){
+    if(type==='stack'&&[22,23].includes(moduleId)){
       const top=option.series.find(s=>s.name===labels.bloom);
       if(top)top.label={...top.label,position:'top',color:'#ae2636',textBorderWidth:0};
       option.xAxis.axisLabel={interval:0,fontSize:10,formatter:s=>s.replaceAll(' ','\n')};
@@ -268,7 +271,7 @@ async function full(el = document.documentElement) {
     else await el.requestFullscreen();
   } catch {
     el.classList.toggle('expanded');
-    if (el === document.documentElement) document.body.classList.toggle('toggle');
+    if (el === document.documentElement && !mobileNav.matches) setNavigation(!el.classList.contains('expanded'));
   }
 }
 let barMetric = 'shine', barBase = '', barRound = '';
@@ -330,6 +333,7 @@ function drawSubjectBars({id,data,periods,measure}){
   // Short bars keep both labels outside, including genuine zeroes.
   function verticalLabel(v){
     const stat=data[v.dataIndex].stats[v.seriesIndex];
+    if(stat?.withheld)return withheldText;
     if(v.value==null||!stat)return '';
     if(v.value<15)return valueLabel(v,'\n');
     return '{rate|'+percent(v.value)+'}\n{count|'+num(stat[count])+'}';
@@ -431,7 +435,7 @@ function drawStarChart({id,items}){
       labelLayout:{hideOverlap:true}
     })),{name:'Unavailable',type:'scatter',symbolSize:0.1,silent:true,
       data:items.map((x,i)=>[x.stats?.appeared?null:50,i]),
-      label:{show:true,position:'inside',color:'#53687e',formatter:'N/A  ·  Results unavailable'}}]
+      label:{show:true,position:'inside',color:'#53687e',formatter:v=>items[v.dataIndex].stats?.withheld?withheldText:'No data'}}]
   });
   p.on('click',v=>{
     const x=items[v.dataIndex];if(!x?.subset.length)return;

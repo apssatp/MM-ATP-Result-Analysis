@@ -13,7 +13,9 @@ for(const url of process.argv[2]?[process.argv[2]]:[require('node:url').pathToFi
   const j=jobs.find(x=>x.type==='pie'),s=plots[j.id].getOption().series[0];
   return s.data.map((d,i)=>s.label.formatter({value:d.value,dataIndex:i}));
  });
- assert.ok(labels[0].includes('5,390')&&labels[1].includes('6,969')&&labels[2].includes('4,054'));
+ const round=require('./district.json').totals.find(x=>!x.day&&x.round==='Round 1'&&!x.subject);
+ assert.ok(['high','mid','low'].every((k,i)=>labels[i].includes(round[k].toLocaleString('en-IN'))));
+ const hindi=require('./district.json').totals.find(x=>!x.day&&x.round==='Round 1'&&x.subject==='Hindi');
  if(!process.argv[2]){
  await pie.screenshot({path:'.local/pie.png'});
  await p.setViewportSize({width:375,height:812});await p.waitForTimeout(300);
@@ -26,23 +28,23 @@ for(const url of process.argv[2]?[process.argv[2]]:[require('node:url').pathToFi
  const ok=x=>(!x.round||x.round==='Round 1')&&(!x.subject||x.subject==='Hindi');
  return [F.round.join(),F.subject.join(),o.expected,rows.every(ok),tables.every(t=>t.rows.every(x=>ok(x)&&(!x._rows||x._rows.every(ok)))),jobs.every(j=>(j.items||j.groups||[]).every(x=>ok(x)&&(!x._rows||x._rows.every(ok)))),jobs.some(j=>j.type==='subjectBars')];
  },id);
- assert.deepEqual(check,['Round 1','Hindi',385,true,true,true,false],url+' module '+id+' '+check);
+ assert.deepEqual(check,['Round 1','Hindi',hindi.expected,true,true,true,false],url+' module '+id+' '+check);
  }
  const [dl]=await Promise.all([p.waitForEvent('download'),p.evaluate(()=>download(0,1))]);
  const csv=fs.readFileSync(await dl.path(),'utf8');assert.ok(csv.includes('Round 1')&&csv.includes('Hindi')&&!csv.includes('Round 2'));
- await p.evaluate(()=>go(13));assert.equal(await p.evaluate(()=>tables[1].list.length),12);
+ await p.evaluate(()=>go(13));assert.equal(await p.evaluate(()=>tables[0].list.length),hindi.pending);
  if(pub){
  await p.selectOption('select[aria-label=Mandal]',{index:1});
  await p.evaluate(()=>go(1));
- assert.ok(await p.evaluate(()=>F.mandal.length===1&&jobs.length===0&&tables[1].list.every(x=>x.mandal===F.mandal[0])));
- await p.getByText('Clear school filters',{exact:true}).click();
- assert.equal(await p.evaluate(()=>o.expected),385);
- await p.selectOption('select[aria-label=Round]','Round 2');assert.equal(await p.locator('.card').count(),0);
+ assert.ok(await p.evaluate(()=>F.mandal.length===1&&jobs.length>0&&o.schools===districtSnapshot.directory.filter(x=>x.mandal===F.mandal[0]).length));
+ await p.selectOption('select[aria-label=Mandal]','');
+ assert.equal(await p.evaluate(()=>o.expected),hindi.expected);
+ await p.selectOption('select[aria-label=Round]','Round 2');assert.equal(await p.evaluate(()=>o.round),'Round 2');
  }else{
  await p.evaluate(()=>{F.mandal=[rows[0].mandal];go(7)});
  assert.ok(await p.evaluate(()=>tables.every(t=>t.rows.every(x=>(x._rows||[]).every(z=>z.mandal===F.mandal[0])))));
  await p.evaluate(()=>{F.mandal=[];quick='Not Submitted';go(2)});
- assert.equal(await p.evaluate(()=>o.expected),12);
+ assert.equal(await p.evaluate(()=>o.expected),hindi.pending);
  await p.evaluate(()=>go(17));assert.equal(await p.locator('button[onclick="go(16)"]').count(),0);
  }
  console.log('Verified filters, doughnut labels, exports and navigation',url);

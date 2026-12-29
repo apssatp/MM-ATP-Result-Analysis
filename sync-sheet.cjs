@@ -69,7 +69,7 @@ async function main(){
  step='validating workbook';
  const input=parse(Buffer.from(await res.arrayBuffer()));
  const master=input[0].slice(3).filter(r=>r[4]);
- const roster=new Set(input[1].slice(1).map(r=>r[5]).filter(Boolean));
+ const roster=new Set(input[1].slice(1).map(r=>r[5].replace(/\s/g,'')).filter(Boolean));
  let previous=json('district.json');
  if(cloud&&process.env.GITHUB_ACTIONS==='true'){
    step='checking published dashboard';
@@ -80,7 +80,7 @@ async function main(){
    previous=published;
  }
  guard(roster.size===previous.directory.length&&master.length>0,'Review roster size or empty workbook');
- guard(master.every(r=>roster.has(r[4])&&(!r[28]||previous.subjectOrder.includes(r[30]))),'Review school codes or incomplete subject formulas');
+ guard(master.every(r=>roster.has(r[4].replace(/\s/g,''))&&(!r[28]||previous.subjectOrder.includes(r[30]))),'Review school codes or incomplete subject formulas');
  step='building privacy-filtered district totals';
  fs.writeFileSync(candidate,JSON.stringify(input));
  execFileSync(process.execPath,['district.cjs',date,candidate,output],opts);

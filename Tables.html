@@ -156,6 +156,16 @@ const btn = (text, fn, i = '', cls = '') =>
 const fields = (s) => s.split(' ').filter(Boolean);
 const identity = 'division mandal management code school';
 const academic = 'coveredExams avgPresent avgAbsent reported appeared absent attendance absence starTotal high shine mid raise low bloom above pass';
+const withheldText='Withheld \u2013 Small Group';
+const protectedMetrics=new Set(fields(academic+' dayPresent dayAbsent dayHigh dayMid dayLow valid excluded'));
+function displayCell(row,key,footer=false){
+  if((row.withheld&&protectedMetrics.has(key))||(key==='enrolled'&&row.enrolledWithheld))return withheldText;
+  if(row[key]==null&&(protectedMetrics.has(key)||key==='enrolled')){
+    if(['shine','raise','bloom','pass'].includes(key)&&(row.appeared===0||row.dayPresent===0))return 'No attendance';
+    return 'No data';
+  }
+  return footer&&row[key]==null?'':fmt(key,row[key]);
+}
 const summary =
   'schools enrolled submitted outstanding submission ' +
   academic +
@@ -207,7 +217,7 @@ function order(id, k) {
 }
 function filtered(t) {
   const a = t.search
-    ? t.rows.filter((x) => t.cols.some((k) => fmt(k, x[k]).toLowerCase().includes(t.search)))
+    ? t.rows.filter((x) => t.cols.some((k) => displayCell(x,k).toLowerCase().includes(t.search)))
     : t.rows.slice();
   const k = t.sort;
   if (k)
@@ -242,16 +252,20 @@ function paint(t) {
   const cells = (x, foot = false) =>
     cols
       .map((k, j) => {
+        if(isMandalStar&&x.withheld&&protectedMetrics.has(k)){
+          if(k!=='avgPresent')return '';
+          return '<td class="withheld" colspan="'+(cols.length-j)+'"><span>'+withheldText+'</span></td>';
+        }
         const bg =
           x._heat?.[k] ||
           (k === 'priority' ? ['#ffe4e6', '#ffedd5', '#fef3c7', '#dcfce7'][x.level] : '');
-        const txt = esc(foot && !j ? 'Total' : foot && x[k] == null ? '' : fmt(k, x[k]));
+        const txt = esc(foot && !j ? 'Total' : displayCell(x,k,foot));
         const clickablePending = isMandalSub && k === 'schoolsPending' && x[k] > 0;
         const inner = clickablePending
           ? '<button type="button" class="pending-link" title="View pending schools list">' + txt + '</button>'
           : txt;
         return (
-          '<td style="color:' +
+          '<td data-field="'+esc(k)+'" data-label="'+esc(labels[k]||k)+'"'+(txt===withheldText?' class="withheld"':'')+' style="color:' +
           colors(k) +
           ';background-color:' +
           (bg || '') +
@@ -264,9 +278,9 @@ function paint(t) {
   const total = (t.shownTotal = totalRow(t));
   const tableCls = cols.includes('daySent')?'daily-table':!isMandalStar && cols.includes('schoolsPct')
     ? isMandalSub ? 'submission-table mandal-sub-table' : 'submission-table'
-    : isMandalStar ? 'mandal-star-table' : '';
+    : isMandalStar ? 'mandal-star-table'+(a.length===1&&!t.search?' single-group':'') : '';
   el.innerHTML =
-    '<div class="scroll"><table class="' + tableCls + '"><thead><tr>' +
+    '<div class="scroll" tabindex="0" role="region" aria-label="'+esc(t.title)+'"><table class="' + tableCls + '"><thead><tr>' +
     cols
       .map(
         (k, j) =>

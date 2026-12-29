@@ -1,6 +1,8 @@
 function analytics_(data) {
   const { targets: T, risk: R, ranking: Q } = data;
-  const cmp = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true });
+  // Reuse numeric collation across the thousands of comparisons in a report.
+  const collator = typeof Intl==='undefined'?null:new Intl.Collator('en',{numeric:true});
+  const cmp = (a,b) => collator?collator.compare(String(a),String(b)):String(a).localeCompare(String(b),'en',{numeric:true});
   const positions = new Map((data.subjectOrder || []).map((name,i)=>[name,i]));
   const byField = (k,a,b) => k === 'subject'
     ? (positions.get(a) ?? positions.size) - (positions.get(b) ?? positions.size) || cmp(a,b)
@@ -26,6 +28,7 @@ function analytics_(data) {
       sent = due.filter((x) => x.status === 'Submitted'),
       valid = sent.filter((x) => x.valid);
     const pending = due.filter((x) => ['Missing', 'Not Submitted'].includes(x.status));
+    const countUnique=(items,k)=>new Set(items.map(x=>x[k]).filter(Boolean)).size;
     const schools = group(due, ['code']),
       latest = [...schools.values()].map((a) => a.reduce((x, y) => (x.date > y.date ? x : y)));
     const sum = (k, a = valid) => a.reduce((n, x) => n + x[k], 0);
@@ -45,19 +48,16 @@ function analytics_(data) {
       avgAbsent: coveredExams ? absent / coveredExams : null,
       schools: schools.size,
       eligible: data.hasRoster
-        ? unique(
-            due.filter((x) => x.eligible),
-            'code',
-          ).length
+        ? countUnique(due.filter(x=>x.eligible),'code')
         : null,
-      mandals: unique(due, 'mandal').length,
+      mandals: countUnique(due,'mandal'),
       enrolled:
         latest.length && latest.every((x) => (x.rosterTotal??x.total) >= 0 && (x.rosterTotal??x.total) != null)
           ? latest.reduce((n,x)=>n+(x.rosterTotal??x.total),0)
           : null,
       exams: group(sent, ['date','round','subject']).size,
-      submitted: unique(sent, 'code').length,
-      outstanding: unique(pending, 'code').length,
+      submitted: countUnique(sent,'code'),
+      outstanding: countUnique(pending,'code'),
       expected: n,
       sent: s,
       explicit: pending.filter((x) => x.origin !== 'Missing record').length,

@@ -20,9 +20,10 @@ const mandals=[...a.group(selected,['mandal']).values()].map(xs=>{
 const mandalPos=new Map(mandals.map((x,i)=>[x.mandal,i]));
 const roundPos=new Map(roundOrder.map((x,i)=>[x,i]));
 const subjectPos=new Map(subjectOrder.map((x,i)=>[x,i]));
-const mandalStats=[];
+const mandalStats=[],suppressedMandals=[];
 for(const xs of a.group(selected,['mandal','round','subject']).values()){
   const valid=xs.filter(x=>x.valid);
+  if(valid.length===1)suppressedMandals.push([mandalPos.get(xs[0].mandal),roundPos.get(xs[0].round),subjectPos.get(xs[0].subject)]);
   if(valid.length<2)continue; // Suppress singletons so no individual school result is exposed.
   const coveredExams=a.group(valid,['date','round','subject']).size;
   const reported=valid.reduce((n,x)=>n+x.total,0);
@@ -61,6 +62,7 @@ for(const day of ['',...a.unique(selected,'date')]){
     if(v!==null&&!Number.isFinite(v))throw Error('Unexpected public value '+k);
     aggregate[k]=v;
    }
+   if(s.valid>0&&s.valid<10)aggregate.withheld=true;
    totals.push(aggregate);
    if(day&&round&&subject){
     assert.equal(subset.length,roster.length);
@@ -105,7 +107,7 @@ for(let i=0;i<=exams.length;i++){
  for(const g of hidden)g.values[i]=null;
 }
 const departments=groups.map(({values,...g})=>({...g,enrolled:values[0]?.[1]??null,results:values.slice(1)}));
-const publicData={departments,date,start:CONFIG.startDate,subjectOrder,roundOrder,directory,mandals,mandalStats,exams,undated,totals};
+const publicData={departments,date,start:CONFIG.startDate,subjectOrder,roundOrder,directory,mandals,mandalStats,suppressedMandals,exams,undated,totals};
 const json=JSON.stringify(publicData,null,2);
 assert.ok(!roster.some(s=>json.includes(s.code)),'Private code in public data');
 fs.writeFileSync(process.argv[4]||'district.json',json+'\n');
