@@ -16,7 +16,7 @@ jobs:
 
       - name: Fetch sanitized public summary
         env:
-          APPS_SCRIPT_URL: https://script.google.com/macros/s/AKfycbxgRNYV12V5ITTbXhzX0rK9xoJTgwjslZX0EDn9c1fMWdeNklEpzfSlkQb1EEWsXbSY/exec
+          APPS_SCRIPT_URL: https://script.google.com/macros/s/AKfycbwqHp0jGzZP8mvs8Ua8FBOXJY2JxBEcHZqa9Pc-pc6OKbbL6iM2tfTAqK3DzffhieI8/exec
         run: |
           node -e '
             const fs = require("fs");
