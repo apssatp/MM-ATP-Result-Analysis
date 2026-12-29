@@ -1,5 +1,7 @@
 <script>
 const labels = {
+  daySent:'Schools submitted',dayPending:'Schools not submitted',dayPresent:'Total attendance',dayAbsent:'Total absent',
+  dayHigh:'Shining Stars',dayMid:'Raising Stars',dayLow:'Blooming Stars',
   district: 'District',
   division: 'Division',
   mandal: 'Mandal',
@@ -219,6 +221,7 @@ function filtered(t) {
   return a;
 }
 function totalRow(t) {
+  if(t.cols.includes('daySent'))return dailyTotal(t.list);
   if (!t.search || t.cols.includes('schoolsPct') || t.title.toLowerCase().includes('star rating')) return t.total;
   const rows = [...new Set(t.list.flatMap((x) => x._rows || []))];
   return rows.length ? A.stats(rows) : null;
@@ -228,7 +231,7 @@ function paint(t) {
     el = by('t' + id);
   if (!el) return;
   const a = (t.list = filtered(t)),
-    start = t.page * 20;
+    size=cols.includes('daySent')?31:20, start = t.page * size;
   if (!a.length) {
     el.innerHTML = '<div class="empty">No matching records. Change the filters or search.</div>';
     return;
@@ -259,7 +262,7 @@ function paint(t) {
       })
       .join('');
   const total = (t.shownTotal = totalRow(t));
-  const tableCls = !isMandalStar && cols.includes('schoolsPct')
+  const tableCls = cols.includes('daySent')?'daily-table':!isMandalStar && cols.includes('schoolsPct')
     ? isMandalSub ? 'submission-table mandal-sub-table' : 'submission-table'
     : isMandalStar ? 'mandal-star-table' : '';
   el.innerHTML =
@@ -277,7 +280,7 @@ function paint(t) {
       .join('') +
     '</tr></thead><tbody>' +
     a
-      .slice(start, start + 20)
+      .slice(start, start + size)
       .map(
         (x, j) =>
           '<tr ' +
@@ -292,12 +295,12 @@ function paint(t) {
     '</table></div><div class="foot"><span>' +
     num(start + 1) +
     '–' +
-    num(Math.min(start + 20, a.length)) +
+    num(Math.min(start + size, a.length)) +
     ' of ' +
     num(a.length) +
     '</span>' +
     (start ? btn('Previous', 'page(' + id + ',-1)') : '') +
-    (start + 20 < a.length ? btn('Next', 'page(' + id + ',1)') : '') +
+    (start + size < a.length ? btn('Next', 'page(' + id + ',1)') : '') +
     '</div>';
   el.onclick = (e) => {
     const th = e.target.closest('th'),

@@ -3,13 +3,15 @@ SSC Academic Performance & Monitoring Dashboard
 School Education Department · Ananthapuramu District, Andhra Pradesh
 
 ## GitHub Pages
-The [public dashboard](https://apssatp.github.io/MM-ATP-Result-Analysis/) opens directly on the latest district overview. The public directory includes school names, Divisions, Mandals and management. Date, subject and round identify each exam. Missing schools and recorded non-submissions are published separately. Open workbook is optional for private school-level analysis in the current browser tab. Reload to return to the published snapshot. To refresh published totals, review the authorised data, run `node district.cjs YYYY-MM-DD` with the capture date, review district.json, then rebuild Pages. Keep the snapshot, school codes, enrolment and school results private.
+The [public dashboard](https://apssatp.github.io/MM-ATP-Result-Analysis/) opens directly on the latest district overview. The public directory includes school names, Divisions, Mandals and management. Date, subject and round identify each exam. Missing schools and recorded non-submissions are published separately. Use the private dashboard for school-level academic figures. To refresh published totals, review the authorised data, run `node district.cjs YYYY-MM-DD` with the capture date, review district.json, then rebuild Pages. Keep the snapshot, school codes, enrolment and school results private.
 
 After dashboard source changes run `npm ci --ignore-scripts` and `node build-pages.cjs`, then commit the generated lowercase index.html. Publish the main branch root on GitHub Pages.
 
 [Mandal submissions](https://apssatp.github.io/MM-ATP-Result-Analysis/#mandal-submissions) counts a school as pending if it missed any selected exam. Tap the pending count for dated records. [Mandal star ratings](https://apssatp.github.io/MM-ATP-Result-Analysis/#mandal-stars) ranks Mandals by Shining share then Raising share among attendees. Public academic results are available down to Mandal level, with single-school results withheld. The Pending by Exam tab in the source uses a live array formula. Excel exports include a separate filtered list.
 
 [Department-wise Star Rating Report](https://apssatp.github.io/MM-ATP-Result-Analysis/#department-stars) uses School Master management categories. The Management filter recalculates District Overview and the other academic reports. Single-school academic cells and additional cells that would reveal them by subtraction are withheld. Published means exclude withheld exams. Higher-level totals are computed independently.
+
+[Day-wise Report](https://apssatp.github.io/MM-ATP-Result-Analysis/#day-wise) lists exams chronologically, with attendance and all three star trends. The total counts submissions, absences and attendance across exams, so a school or student may contribute more than once. Percentages use the combined denominators. Individual school academics require private mode.
 
 ## Local preview
 For a fresh clone, install Node.js and run `npm.cmd ci --ignore-scripts`. Export the authorised source as an Excel workbook to a private folder outside Git. Use `node snapshot.cjs "path-to-workbook.xlsx"` to prepare .local/snapshot.json. The running server reads the file on each request.

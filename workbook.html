@@ -38,7 +38,7 @@ function initWorkbook(){
   labels.expected='Expected';
   const openLink=()=>{
     if(!D.publicOnly)return;
-    const page={'#directory':18,'#submissions':20,'#mandal-submissions':21,'#department-stars':23,'#mandal-stars':22,'#undated':19,'#not-submitted':13,'#stars':3,'#progress':4}[location.hash]??0;
+    const page={'#day-wise':24,'#directory':18,'#submissions':20,'#mandal-submissions':21,'#department-stars':23,'#mandal-stars':22,'#undated':19,'#not-submitted':13,'#stars':3,'#progress':4}[location.hash]??0;
     go(page);
     if(location.hash==='#star-chart')requestAnimationFrame(()=>by('star-chart')?.scrollIntoView());
   };
@@ -267,7 +267,7 @@ function districtDashboard(){
     controls+=k==='school'?schoolMenu():selectScope(k,k==='mandal'?mandalChoices:A.unique(districtSnapshot.directory,k),pendingFilters[k],k==='division'?'All Divisions':k==='mandal'?'All Mandals':'All managements');
   }
   by('filters').innerHTML=controls+btn('Reset','resetPending()','rotate-ccw');
-  const menu=[0,1,2,20,21,3,22,23,4,5,13,18,19,17];
+  const menu=[0,24,1,2,20,21,3,22,23,4,5,13,18,19,17];
   by('nav').innerHTML=menu.map(i=>(i===0?'<small>Monitoring</small>':i===4?'<small>Performance</small>':i===17?'<small>Reports</small>':'')+btn(pages[i],'go('+i+')',symbols[i],moduleId===i?'on':'')).join('');
   by('notice').textContent='';
   by('title').textContent=pages[moduleId];
@@ -275,7 +275,7 @@ function districtDashboard(){
   by('stamp').textContent='Ananthapuramu District · Snapshot from '+new Date(districtSnapshot.date).toLocaleDateString('en-IN',{dateStyle:'long',timeZone:'Asia/Kolkata'});
   const region=(pendingFilters.division||pendingFilters.mandal||pendingFilters.management)&&!pendingFilters.school;
   if(pendingFilters.management)by('context').textContent+=' · '+pendingFilters.management;
-  if(region&&[0,1,2,3,4,5,17].includes(moduleId)){
+  if(region&&[0,1,2,3,4,5,17,24].includes(moduleId)){
     const {aggregate,statuses}=regionData();
     if(!statuses.length){
       by('view').innerHTML=info('No schools or exams match this selection.')+tools(btn('Reset filters','resetPending()'));
@@ -292,6 +292,18 @@ function districtDashboard(){
   const review=exams.find(x=>x.sent===1&&x.valid===0);
   if(review)by('notice').textContent='Review '+examDate(review.date)+' '+review.subject+'. The only submission failed validation and is excluded from academic totals.';
   const scoped=Object.values(pendingFilters).some(Boolean);
+  if(moduleId===24){
+    const school=pendingFilters.school;
+    if(school){
+      const id=districtSnapshot.directory.findIndex(x=>schoolLabel(x)===school);
+      exams=id<0?[]:districtSnapshot.exams.filter(matchesExam).map(e=>{
+        const pending=Number(e.missing.includes(id)||e.explicit.includes(id));
+        return {date:e.date,subject:e.subject,round:e.round,sent:pending||e.verify.includes(id)?0:1,pending};
+      });
+    }
+    by('view').innerHTML=dayReport(exams,school?1:o?.schools,!!school);
+    tables.forEach(paint);icons();jobs.forEach(draw);return;
+  }
   if(moduleId===19){
     const list=districtSnapshot.undated.filter(x=>(!publicRound||x.round===publicRound)&&(!publicSubject||x.subject===publicSubject)).sort(A.byExam);
     by('view').innerHTML=publicDate||scoped?info('Undated records are available at district level without a date filter.')+tools(btn('Reset filters','resetPending()')):

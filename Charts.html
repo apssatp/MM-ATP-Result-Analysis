@@ -20,6 +20,7 @@ function savePlot(id) {
   a.click();
 }
 function draw({ id, title, groups: g, metrics: m, type }) {
+  if(type==='daily')return drawDaily(jobs[id]);
   if(type==='starChart')return drawStarChart(jobs[id]);
   if(type==='subjectBars')return drawSubjectBars(jobs[id]);
   const el = by('c' + id);
@@ -436,6 +437,37 @@ function drawStarChart({id,items}){
     const x=items[v.dataIndex];if(!x?.subset.length)return;
     if(D.publicOnly){publicDetails(x.subject+' · '+x.round,x.subset)}
     else drill(x.subject+' · '+x.round,x.subset);
+  });
+  observer.observe(el);
+}
+function drawDaily({id,groups,metrics}){
+  const el=by('c'+id);
+  if(!window.echarts){el.textContent='Chart library unavailable.';return;}
+  el.style.height='370px';
+  const p=plots[id]=echarts.init(el);
+  const colors=['#155ec6','#00805a','#ce6509','#c83348'];
+  const counts=['dayPresent','dayHigh','dayMid','dayLow'];
+  const dates=groups.map(x=>new Date(x.date+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'}));
+  const label=(i)=>({show:true,position:i===3?'bottom':'top',fontSize:10,fontWeight:600,color:colors[i],textBorderColor:'#fff',textBorderWidth:3,formatter:v=>v.value==null?'':percent(v.value)});
+  p.setOption({
+    animation:false,color:colors,
+    legend:{top:0,itemGap:16,textStyle:{color:'#28425f'}},
+    grid:{left:8,right:28,top:52,bottom:50,containLabel:true},
+    xAxis:{type:'category',data:dates,boundaryGap:true,axisLabel:{fontSize:11,hideOverlap:true,color:'#455f7e'},axisTick:{alignWithLabel:true}},
+    yAxis:{type:'value',min:0,max:100,interval:20,axisLabel:{formatter:'{value}%'},splitLine:{lineStyle:{color:'#e1eaf4'}}},
+    tooltip:{trigger:'axis',confine:true,renderMode:'richText',formatter:items=>{
+      const x=groups[items[0]?.dataIndex];if(!x)return '';
+      return [x._name,...metrics.map((k,i)=>labels[k]+'   '+percent(x[k])+'   ('+num(x[counts[i]])+')'),
+        'Absent   '+num(x.dayAbsent),'Schools submitted   '+num(x.daySent)].join('\n');
+    }},
+    dataZoom:groups.length>5?[{type:'slider',height:16,bottom:6,showDetail:false,filterMode:'empty',startValue:0,endValue:groups.length-1}]:[],
+    series:metrics.map((k,i)=>({type:'line',name:labels[k],symbol:['circle','rect','diamond','triangle'][i],symbolSize:7,showAllSymbol:true,
+      lineStyle:{width:2.5},connectNulls:false,label:label(i),labelLayout:{hideOverlap:true},data:groups.map(x=>{
+        if(i===1&&x.shine!=null&&Math.abs(x.shine-x.raise)<9)return {value:x[k],label:{position:'bottom'}};
+        return x[k];
+      })})),
+    media:[{query:{maxWidth:760},option:{grid:{top:76},legend:{itemGap:9,textStyle:{fontSize:11}},
+      ...(groups.length>5?{dataZoom:[{startValue:0,endValue:4}]}:{})}}]
   });
   observer.observe(el);
 }

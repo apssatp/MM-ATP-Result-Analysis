@@ -19,7 +19,7 @@ function download(id, mode) {
   }
   const title = 'Mission March 2027 — ' + t.title;
   const pendingList=D.publicOnly && ([13,18,19,20,21,22,23].includes(moduleId) || Object.values(pendingFilters).some(Boolean));
-  const meta = [22,23].includes(moduleId)?[title,scopeText(),now()+' · Rounded counts per valid exam. Percentages use attendees only.']:pendingList ? [title,scopeText(),moduleId===19?'Undated records excluded from expected submissions':now()+' · Not Submitted includes missing records and explicit non-submissions'] : [
+  const meta = moduleId===24?[title,scopeText(),dailyNote,now()]:[22,23].includes(moduleId)?[title,scopeText(),now()+' · Rounded counts per valid exam. Percentages use attendees only.']:pendingList ? [title,scopeText(),moduleId===19?'Undated records excluded from expected submissions':now()+' · Not Submitted includes missing records and explicit non-submissions'] : [
     title,
     scopeText(),
     'Enrolment uses School Master TotalStudents once per school. Present and absent averages use distinct subject exams with valid totals.',

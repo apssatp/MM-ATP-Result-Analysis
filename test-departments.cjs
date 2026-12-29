@@ -22,7 +22,7 @@ for(const g of snapshot.departments){
  const list=await p.evaluate(()=>tables[0].list);
  assert.equal(list.length,10);
  assert.deepEqual(await p.evaluate(()=>tables[0].cols.slice(2,5)),['schoolCount','schoolsSent','schoolsPct']);
- assert.deepEqual(await p.evaluate(()=>{const x=tables[0].total;return [x.schoolCount,x.schoolsSent,x.schoolsPct]}),[415,264,100*264/415]);
+ assert.deepEqual(await p.evaluate(()=>{const x=tables[0].total;return [x.schoolCount,x.schoolsSent,x.schoolsPct]}),[415,263,100*263/415]);
  assert.equal(list.reduce((n,x)=>n+x.enrolled,0),19753);
  for(const [i,x] of list.entries()){
   if(i)assert.ok(x.shine<=list[i-1].shine);

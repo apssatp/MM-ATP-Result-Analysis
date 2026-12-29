@@ -9,7 +9,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await page.goto(url+'#submissions',{waitUntil:'domcontentloaded'});
  await page.waitForSelector('#t0 tbody',{timeout:15000});
  console.log(await page.locator('#t0 tr').first().innerText());
- assert.deepEqual(await page.evaluate(()=>[moduleId,tables[0].list.length,tables[0].list.every(x=>x.totalSchools===415&&x.schoolsSent+x.schoolsPending===415),tables[0].list[0].schoolsSent]),[20,20,true,386]);
+ assert.deepEqual(await page.evaluate(()=>[moduleId,tables[0].list.length,tables[0].list.every(x=>x.totalSchools===415&&x.schoolsSent+x.schoolsPending===415),tables[0].list[0].schoolsSent]),[20,21,true,386]);
  await page.selectOption('[aria-label="Exam date"]','2026-12-08');
  await page.selectOption('[aria-label="Subject"]','English');
  assert.deepEqual(await page.evaluate(()=>tables[0].list.map(x=>x.missing)),[11]);
@@ -19,10 +19,10 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await page.evaluate(()=>{resetPending();go(18)});
  assert.equal(await page.evaluate(()=>tables[0].list.length),415);
  await page.evaluate(()=>go(13));
- assert.equal(await page.evaluate(()=>tables[0].list.reduce((n,x)=>n+x.pending,0)),263);
+ assert.equal(await page.evaluate(()=>tables[0].list.reduce((n,x)=>n+x.pending,0)),265);
  assert.deepEqual(await page.evaluate(()=>tables.map(x=>x.title)),['Not Submitted schools','Submission by examination']);
  await page.evaluate(()=>go(19));
- assert.equal(await page.evaluate(()=>tables[0].list.reduce((n,x)=>n+x.undatedCount,0)),413);
+ assert.equal(await page.evaluate(()=>tables[0].list.reduce((n,x)=>n+x.undatedCount,0)),0);
  await page.evaluate(()=>go(21));
  assert.deepEqual(await page.evaluate(()=>[tables[0].list.length,tables[0].total.totalSchools]),[32,415]);
  await page.locator('#t0 tbody .pending-link').first().click();

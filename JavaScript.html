@@ -24,9 +24,10 @@ const pages = [
   'Mandal-wise Submission Report',
   'Mandal-wise Star Rating Report',
   'Department-wise Star Rating Report',
+  'Day-wise Report',
 ];
 const symbols = fields(
-  'layout-dashboard users-round clipboard-check star chart-no-axes-combined book-open network map-pin building-2 school git-compare trending-up siren clock trophy shield-check notebook-text download list-checks calendar-clock table-properties building award landmark',
+  'layout-dashboard users-round clipboard-check star chart-no-axes-combined book-open network map-pin building-2 school git-compare trending-up siren clock trophy shield-check notebook-text download list-checks calendar-clock table-properties building award landmark calendar-days',
 );
 const filterKeys = fields(
   'district division mandal management school code round subject date status star scope',
@@ -1217,6 +1218,36 @@ async function copyNote() {
       by('notice').textContent = 'Note selected. Use Copy on your device.';
   }
 }
+const dailyNote='Attendance uses reported students. Star percentages use attendees only. Totals count school submissions and student appearances across exams.';
+function dailyTotal(list){
+  const sum=k=>list.reduce((n,x)=>n+(x[k]??0),0);
+  const total={daySent:sum('daySent'),dayPending:sum('dayPending')};
+  if(!list.some(x=>x.dayPresent!=null))return total;
+  for(const k of ['dayPresent','dayAbsent','dayHigh','dayMid','dayLow'])total[k]=sum(k);
+  const n=total.dayPresent,reported=n+total.dayAbsent;
+  total.attendance=reported?100*n/reported:null;
+  for(const [rate,key] of [['shine','dayHigh'],['raise','dayMid'],['bloom','dayLow']])
+    total[rate]=n?100*total[key]/n:null;
+  return total;
+}
+function dayReport(exams,schools,privateOnly=false){
+  if(!exams.length)return info('No exams match these filters.');
+  const list=exams.slice().sort((a,b)=>A.cmp(a.date,b.date)||A.byExam(a,b)).map((x,i)=>{
+    const count=key=>x.appeared==null||x[key]==null?null:Math.round(x.appeared*x[key]/100);
+    return {...x,serial:i+1,daySent:x.sent,dayPending:x.pending,dayPresent:x.appeared,dayAbsent:x.absent,
+      dayHigh:count('shine'),dayMid:count('raise'),dayLow:count('bloom'),
+      _name:fmt('date',x.date)+' · '+x.subject+' · '+x.round};
+  });
+  const total=dailyTotal(list);
+  const summary=[['Schools',schools],['Exams',list.length],['Attendance',percent(total.attendance)],['Shining',percent(total.shine)],['Raising',percent(total.raise)],['Blooming',percent(total.bloom)]];
+  const cards='<div class="daily-summary">'+summary.slice(0,privateOnly?2:6).map(([label,v])=>'<div><span>'+label+'</span><strong>'+esc(v)+'</strong></div>').join('')+'</div>';
+  const show=list.some(x=>x.dayPresent!=null);
+  const columns='serial date daySent dayPending subject round'+(privateOnly?'':' dayPresent dayAbsent attendance dayHigh shine dayMid raise dayLow bloom');
+  const note=privateOnly?'Individual school results are private. Attendance and star trends are available in the private dashboard.':
+    dailyNote+(list.some(x=>x.withheld)?' Small-group figures are withheld and excluded from academic totals.':'');
+  return cards+(show?chart('Attendance and star trends',list,'attendance shine raise bloom','daily'):'')+info(note)+
+    table('Day-wise Report',list,columns,total);
+}
 function content() {
   switch (moduleId) {
     case 0:
@@ -1342,6 +1373,9 @@ function content() {
     case 21:return mandalSubmissionReport();
     case 22:return groupedStarReport('mandal');
     case 23:return groupedStarReport('management');
+    case 24:return dayReport([...A.group(rows.filter(x=>x.expected),['date','subject','round']).values()].map(group=>({
+      ...A.stats(group),date:group[0].date,subject:group[0].subject,round:group[0].round
+    })),o.schools);
     case 18:return info(num(groups('code').length)+' schools in selection · '+num(D.roster.length)+' unique roster codes')+table('School directory',groups('code'),identity+' expected sent explicit missing pending submission',o);
     case 19:return tools(btn('All undated records','reset(true)'))+info('Review missing dates in Master AC. These records do not affect dated totals or create missing submissions.')+table('Undated assessments',D.undated.filter(x=>match(x,['date'])&&(!eligibleCodes||eligibleCodes.has(x.code))),'row '+identity+' subject round status origin');
     case 17:
@@ -1367,7 +1401,7 @@ function render(open) {
   treeNodes = [];
   activeTable = -1;
   cache = new Map();
-  by('nav').innerHTML = pages.map((_,i)=>i).filter(i=>![20,21,22,23].includes(i)).flatMap(i=>i===2?[2,20,21]:i===3?[3,22,23]:[i])
+  by('nav').innerHTML = pages.map((_,i)=>i).filter(i=>![20,21,22,23,24].includes(i)).flatMap(i=>i===0?[0,24]:i===2?[2,20,21]:i===3?[3,22,23]:[i])
     .map(
       (i) =>
         (({
@@ -1431,7 +1465,6 @@ function render(open) {
   jobs.forEach(draw);
 }
 by('actions').innerHTML =
-  /* workbook-action */
   btn('Full screen', 'full()', 'maximize', 'compact') +
   ['Excel', 'PDF', 'Print']
     .map((v, i) =>

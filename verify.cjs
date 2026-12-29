@@ -6,7 +6,7 @@ const api = Function(
     .map((x) => fs.readFileSync(x + '.gs', 'utf8'))
     .join('\n') + '\nreturn {analytics_,prepare_,CONFIG,shared_}',
 )();
-const run = (a = m, options = {}) => api.prepare_(a, l, '2026-12-28', { ...api.CONFIG, ...options });
+const run = (a = m, options = {}) => api.prepare_(a, l, '2026-12-29', { ...api.CONFIG, ...options });
 const d = run(),
   A = api.analytics_(d);
 new Function(api.shared_().slice(8, -9));
@@ -46,7 +46,7 @@ for(const x of d.rows){
  assert.equal(x.origin,status?'Recorded':'Missing record');
 }
 const totals=A.stats(d.rows);
-assert.deepEqual([totals.enrolled,totals.expected,totals.sent,totals.explicit,totals.missing,totals.excluded],[19753,8300,8037,31,232,0]);
+assert.deepEqual([totals.enrolled,totals.expected,totals.sent,totals.explicit,totals.missing,totals.excluded],[19753,8715,8450,31,234,0]);
 const published=require('./district.json');
 assert.equal(published.directory.length,415);
 const masterSum=[...roster.values()].reduce((n,r)=>n+Number(r[8]),0);

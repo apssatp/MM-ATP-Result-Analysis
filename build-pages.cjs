@@ -18,7 +18,6 @@ const app=template
   .replace('<body>',()=>'<body>'+read('workbook.html').replace('__DISTRICT_TOTALS__',()=>JSON.stringify(JSON.parse(read('district.json'))).replaceAll('<','\\u003c')))
   .replace('<?!= shared_() ?>',()=>'<script>'+runtime+'</script>')
   .replace(/<\?!= include_\('([A-Za-z]+)'\) \?>/g,(_,f)=>read(f+'.html'))
-  .replace("/* workbook-action */","btn('Open workbook', 'by(\u005c'bookInput\u005c').click()', 'folder-open', 'primary') +")
   .replace(/  google\.script\.run\s*\.withFailureHandler\(fail\)\s*\.withSuccessHandler\(\(json\) => \{/,'  readWorkbook(force).then((json) => {')
   .replace(/\}\)\s*\.loadDashboard\(force\);/,'}).catch(fail);')
   .replace('Refresh failed. Check spreadsheet access and deployment settings. ','Cannot open workbook. ')
