@@ -31,19 +31,17 @@ const { chromium } = require('playwright-core'),
     assert.equal(await page.evaluate(() => o.schools), 1);
     await page.evaluate(() => {
       reset();
-      go(16);
-      telugu = true;
-      render();
-      window.print = () => {};
-      download(0, 2);
+      go(17);
     });
-    assert.ok((await page.locator('#print').textContent()).includes('జిల్లా'));
+    assert.equal(await page.getByText('Collector Review Report', {exact:true}).count(), 0);
+    assert.equal(await page.locator('#title').textContent(), 'Download Reports');
+    assert.ok((await page.locator('footer').textContent()).includes('Collector'));
     await page.setViewportSize({ width: 375, height: 812 });
     await page.click('header button');
     await page.click('nav button');
     assert.equal(await page.evaluate(() => moduleId), 0);
     assert.deepEqual(errors, []);
-    console.log('Drill-down, filter, exports, school, Telugu print and mobile menu passed');
+    console.log('Drill-down, filter, exports, school, report menu and mobile menu passed');
   } finally {
     await browser.close();
   }

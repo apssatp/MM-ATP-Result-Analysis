@@ -3214,7 +3214,7 @@ const pages = [
   'Not Submitted Schools',
   'Rankings & Achievements',
   'Data Validation',
-  'Collector Review Report',
+  null, // Retired page 16. Keep subsequent report IDs stable.
   'Download Reports',
   'School Directory',
   'Undated Review',
@@ -3251,7 +3251,6 @@ let D,
   dimension = 'mandal',
   quick = '',
   absentFilter = '',
-  telugu = false,
   more = false,
   scopeRows = [],
   rows = [],
@@ -3262,7 +3261,6 @@ let D,
   comp,
   cache,
   allRounds = [],
-  note = '',
   busy = false;
 const icons = () => window.lucide?.createIcons();
 const now = (ms) =>
@@ -3446,6 +3444,7 @@ function choose(k, i) {
   }
 }
 function go(i) {
+  if (!pages[i]) return;
   if (!D) return;
   if (i === 14 && !fields('attendance submission shine bloom improvement pass').includes(metric))
     metric = 'shine';
@@ -4366,53 +4365,6 @@ function overview() {
     targets()
   );
 }
-function report() {
-  note = review_(
-    telugu,
-    o,
-    groups('round'),
-    groups('subject'),
-    groups('management'),
-    A.rank(groups('mandal').slice(), 'shine'),
-    groups('code'),
-    comp,
-    D,
-    scopeText(),
-  );
-  return (
-    tools(
-      btn(telugu ? 'English' : 'తెలుగు', 'telugu=!telugu;render()'),
-      btn('Copy review note', 'copyNote()', 'copy'),
-      btn('Print', 'download(0,3)', 'printer'),
-      btn('Download PDF', 'download(0,2)', 'file-down'),
-    ) +
-    '<article class="panel"><pre id="note" lang="' +
-    (telugu ? 'te' : 'en') +
-    '">' +
-    esc(note) +
-    '</pre></article>' +
-    table(
-      'Collector review',
-      note
-        .split('\n')
-        .filter(Boolean)
-        .map((note) => ({ note })),
-      'note',
-    )
-  );
-}
-async function copyNote() {
-  try {
-    await navigator.clipboard.writeText(note);
-  } catch {
-    const r = document.createRange();
-    r.selectNodeContents(by('note'));
-    getSelection().removeAllRanges();
-    getSelection().addRange(r);
-    if (!document.execCommand('copy'))
-      by('notice').textContent = 'Note selected. Use Copy on your device.';
-  }
-}
 const dailyNote='Attendance uses reported students. Star percentages use attendees only. Totals count school submissions and student appearances across exams.';
 function dailyTotal(list){
   const sum=k=>list.reduce((n,x)=>n+(x[k]??0),0);
@@ -4562,8 +4514,6 @@ function content() {
           'row date ' + identity + ' subject round total reason fix',
         )
       );
-    case 16:
-      return report();
     case 20:return submissionTable(groups('date round subject').filter(x=>x.expected));
     case 21:return mandalSubmissionReport();
     case 22:return groupedStarReport('mandal');
@@ -4578,7 +4528,7 @@ function content() {
         info(
           'Open a report and use the export controls above its table. The header exports the first table.',
         ) +
-        tools(...pages.map((p,i)=>i===17?'':btn(p, 'go(' + i + ')', symbols[i]))) +
+        tools(...pages.map((p,i)=>!p||i===17?'':btn(p, 'go(' + i + ')', symbols[i]))) +
         performance('district', 'District summary') +
         performance('round', 'Round summary') +
         performance('subject', 'Subject summary')
@@ -4596,7 +4546,7 @@ function render(open) {
   treeNodes = [];
   activeTable = -1;
   cache = new Map();
-  if(D.publicOnly)return districtDashboard(); by('nav').innerHTML = pages.map((_,i)=>i).filter(i=>![20,21,22,23,24].includes(i)).flatMap(i=>i===0?[0,24]:i===2?[2,20,21]:i===3?[3,22,23]:[i])
+  if(D.publicOnly)return districtDashboard(); by('nav').innerHTML = pages.map((_,i)=>i).filter(i=>pages[i]&&![20,21,22,23,24].includes(i)).flatMap(i=>i===0?[0,24]:i===2?[2,20,21]:i===3?[3,22,23]:[i])
     .map(
       (i) =>
         (({

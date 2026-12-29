@@ -43,7 +43,7 @@ for(const url of process.argv[2]?[process.argv[2]]:[require('node:url').pathToFi
  assert.ok(await p.evaluate(()=>tables.every(t=>t.rows.every(x=>(x._rows||[]).every(z=>z.mandal===F.mandal[0])))));
  await p.evaluate(()=>{F.mandal=[];quick='Not Submitted';go(2)});
  assert.equal(await p.evaluate(()=>o.expected),12);
- await p.evaluate(()=>go(16));assert.ok(await p.evaluate(()=>note.includes('Hindi')&&note.includes('Not Submitted')));
+ await p.evaluate(()=>go(17));assert.equal(await p.locator('button[onclick="go(16)"]').count(),0);
  }
  console.log('Verified filters, doughnut labels, exports and navigation',url);
 }
