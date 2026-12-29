@@ -7,7 +7,7 @@ try{
  const url=process.argv[2]||require('node:url').pathToFileURL(process.cwd()+'/index.html').href;
  const local=url.startsWith('http://127.');
  await p.goto(url+'#day-wise',{waitUntil:'domcontentloaded'});
- if(local){await p.waitForSelector('.card');await p.evaluate(()=>go(24))}
+
  assert.equal(await p.getByRole('button',{name:'Open workbook'}).count(),0);
  await p.waitForSelector('.daily-table',{timeout:10000});
  const check=()=>p.evaluate(()=>[tables[0].list.length,tables[0].shownTotal.daySent,tables[0].shownTotal.dayPending,jobs[0]?.groups.length]);
