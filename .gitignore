@@ -9,3 +9,5 @@ node_modules/
 *.pdf
 .env*
 .clasp.json
+
+*.sync-tmp

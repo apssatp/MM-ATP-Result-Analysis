@@ -3,7 +3,7 @@ const read=f=>fs.readFileSync(f,'utf8');
 const date=process.argv[2];
 if(!/^\d{4}-\d\d-\d\d$/.test(date))throw Error('Provide the snapshot date');
 const {prepare_,analytics_,CONFIG}=Function(['Config','DataService','Analytics'].map(x=>read(x+'.gs')).join('\n')+'\nreturn {prepare_,analytics_,CONFIG}')();
-const data=prepare_(...JSON.parse(read('.local/snapshot.json')),date,CONFIG);
+const data=prepare_(...JSON.parse(read(process.argv[3]||'.local/snapshot.json')),date,CONFIG);
 const a=analytics_(data),selected=data.rows.filter(x=>x.expected&&x.district==='Ananthapuramu');
 const roster=data.roster.slice().sort((x,y)=>a.cmp(x.school,y.school)||a.cmp(x.mandal,y.mandal)||a.cmp(x.management,y.management));
 const directory=roster.map(({school,division,mandal,management})=>({school,division,mandal,management}));
@@ -108,5 +108,5 @@ const departments=groups.map(({values,...g})=>({...g,enrolled:values[0]?.[1]??nu
 const publicData={departments,date,start:CONFIG.startDate,subjectOrder,roundOrder,directory,mandals,mandalStats,exams,undated,totals};
 const json=JSON.stringify(publicData,null,2);
 assert.ok(!roster.some(s=>json.includes(s.code)),'Private code in public data');
-fs.writeFileSync('district.json',json+'\n');
+fs.writeFileSync(process.argv[4]||'district.json',json+'\n');
 console.log(directory.length,'schools',exams.length,'exam groups',totals[0],undated);

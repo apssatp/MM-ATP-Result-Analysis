@@ -10,7 +10,7 @@ async function checkPublication(){
     const response=await fetch('./district.json',{cache:'no-store',credentials:'omit'});
     if(!response.ok)throw Error();
     const next=await response.json();
-    if(!D.publicOnly||busy||next.date<districtSnapshot.date||by('detail').open||document.querySelector('details[open]'))return;
+    if(!D.publicOnly||busy||(next.updatedAt||next.date)<(districtSnapshot.updatedAt||districtSnapshot.date)||by('detail').open||document.querySelector('details[open]'))return;
     if(!['exams','directory','subjectOrder','roundOrder','mandals','mandalStats','departments','totals','undated'].every(k=>Array.isArray(next[k])))throw Error();
     if(by('notice').dataset.stale){by('notice').textContent='';delete by('notice').dataset.stale;}
     if(JSON.stringify(next)===JSON.stringify(districtSnapshot))return;
@@ -44,6 +44,8 @@ function initWorkbook(){
   };
   window.addEventListener('hashchange',openLink);
   openLink();
+  checkPublication();
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkPublication()});
 }
 const pendingFilters={division:'',mandal:'',management:'',school:''};
 function clearSchoolScope(){for(const key of Object.keys(pendingFilters))pendingFilters[key]='';render()}
@@ -272,7 +274,9 @@ function districtDashboard(){
   by('notice').textContent='';
   by('title').textContent=pages[moduleId];
   by('context').textContent=(publicDate?examDate(publicDate):'From '+examDate(districtSnapshot.start))+' · '+(publicRound||'All rounds')+' · '+(publicSubject||'All subjects');
-  by('stamp').textContent='Ananthapuramu District · Snapshot from '+new Date(districtSnapshot.date).toLocaleDateString('en-IN',{dateStyle:'long',timeZone:'Asia/Kolkata'});
+  by('stamp').textContent='Ananthapuramu District · Data updated '+new Date(districtSnapshot.updatedAt||districtSnapshot.date).toLocaleString('en-IN',{
+    dateStyle:'long',timeZone:'Asia/Kolkata',...(districtSnapshot.updatedAt?{timeStyle:'short'}:{})
+  });
   const region=(pendingFilters.division||pendingFilters.mandal||pendingFilters.management)&&!pendingFilters.school;
   if(pendingFilters.management)by('context').textContent+=' · '+pendingFilters.management;
   if(region&&[0,1,2,3,4,5,17,24].includes(moduleId)){

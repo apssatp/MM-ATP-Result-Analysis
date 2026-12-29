@@ -13,6 +13,14 @@ After dashboard source changes run `npm ci --ignore-scripts` and `node build-pag
 
 [Day-wise Report](https://apssatp.github.io/MM-ATP-Result-Analysis/#day-wise) lists exams chronologically, with attendance and all three star trends. The total counts submissions, absences and attendance across exams, so a school or student may contribute more than once. Percentages use the combined denominators. Individual school academics require private mode.
 
+## Automatic updates from Google Sheets
+
+Windows Task Scheduler runs **Mission March Dashboard Sync** every five minutes while the configured user is signed in and the PC is awake. The dashboard tab can be closed. GitHub Pages deployment and the open tab's five-minute refresh may add delay.
+
+The source ID is stored only in the ignored file `.local/sheet-id`. This importer assumes the supplied workbook is already readable via its link. Keep the workbook and link private. If sharing is restricted, the importer stops and retains the last published data. The script never changes sharing or writes to Google Sheets.
+
+Run `node sync-sheet.cjs` for a read-only comparison. The scheduled command `node sync-sheet.cjs --publish` updates the local snapshot and commits only district.json and index.html when public results change. It checks for the correct repository, a clean main branch, known subject headings and an unchanged school directory. Review unexpected roster changes, removed exam dates and incomplete subject formulas before republishing. Check `.local/sync-status.json` for the latest result. Pause or resume the named task through Task Scheduler. To set it up on a replacement PC, configure Git access, install dependencies, prepare the local snapshot, save the sheet ID locally and run install-sync.ps1 once.
+
 ## Local preview
 For a fresh clone, install Node.js and run `npm.cmd ci --ignore-scripts`. Export the authorised source as an Excel workbook to a private folder outside Git. Use `node snapshot.cjs "path-to-workbook.xlsx"` to prepare .local/snapshot.json. The running server reads the file on each request.
 

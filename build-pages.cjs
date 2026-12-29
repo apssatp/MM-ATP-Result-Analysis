@@ -15,7 +15,7 @@ const app=template
     const hash=crypto.createHash('sha384').update(fs.readFileSync(path+file)).digest('base64');
     return match.slice(0,-1)+' crossorigin="anonymous" integrity="sha384-'+hash+'">';
   })
-  .replace('<body>',()=>'<body>'+read('workbook.html').replace('__DISTRICT_TOTALS__',()=>JSON.stringify(JSON.parse(read('district.json'))).replaceAll('<','\\u003c')))
+  .replace('<body>',()=>'<body>'+read('workbook.html').replace('__DISTRICT_TOTALS__',()=>JSON.stringify(JSON.parse(read(process.argv[2]||'district.json'))).replaceAll('<','\\u003c')))
   .replace('<?!= shared_() ?>',()=>'<script>'+runtime+'</script>')
   .replace(/<\?!= include_\('([A-Za-z]+)'\) \?>/g,(_,f)=>read(f+'.html'))
   .replace(/  google\.script\.run\s*\.withFailureHandler\(fail\)\s*\.withSuccessHandler\(\(json\) => \{/,'  readWorkbook(force).then((json) => {')
@@ -28,4 +28,4 @@ const app=template
   .replace(/\nload\(\);\s*<\/script>/,'\ninitWorkbook();\n</script>')
   .replace('Refreshed ','Workbook opened ');
 if(app.includes('<?!=')||app.includes('google.script.run')||!app.includes('initWorkbook();'))throw Error('Unresolved Apps Script template');
-fs.writeFileSync('index.html',app);
+fs.writeFileSync(process.argv[3]||'index.html',app);
