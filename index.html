@@ -1104,6 +1104,10 @@ function changePublic(key,value){
     pendingFilters[key]=value;
     if(key==='division'&&pendingFilters.mandal&&!districtSnapshot.directory.some(s=>
       (!value||s.division===value)&&s.mandal===pendingFilters.mandal))pendingFilters.mandal='';
+    if((key==='division'||key==='mandal')&&pendingFilters.management&&!districtSnapshot.directory.some(s=>
+      (!pendingFilters.division||s.division===pendingFilters.division)&&
+      (!pendingFilters.mandal||s.mandal===pendingFilters.mandal)&&
+      s.management===pendingFilters.management))pendingFilters.management='';
     if(key!=='school'&&pendingFilters.school&&!districtSnapshot.directory.some(s=>
       schoolLabel(s)===pendingFilters.school&&['division','mandal','management'].every(k=>!pendingFilters[k]||pendingFilters[k]===s[k])))pendingFilters.school='';
   }
@@ -1250,11 +1254,15 @@ function publicGroupedStars(department){
   });
   sortMandalStars(records);
   const parent=mode==='mandal'?{summary,academics}:regionData();
-  const total=absentFilter?summary(academics.filter(active)):parent.summary(parent.academics);
+  const fullDistrictTotal=!absentFilter&&!pendingFilters.division&&!pendingFilters.mandal&&!pendingFilters.management
+    ?districtSnapshot.totals.find(x=>x.day===publicDate&&x.round===publicRound&&x.subject===publicSubject):null;
+  const total=fullDistrictTotal?{...fullDistrictTotal}:absentFilter?summary(academics.filter(active)):parent.summary(parent.academics);
   total.schoolCount=new Set(statuses.map(x=>x.code)).size;
   if(department)addDepartmentCounts(records,total,statuses);
   const key=department?departmentColumns:'mandal schoolCount';
-  const note=hidden.length||records.some(x=>x.enrolledWithheld)?' Figures for small groups are withheld to protect individual schools. Totals use the full selection when available.':'';
+  const note=records.length&&records.every(x=>x.withheld)
+    ?' Individual or small-group Mandal rows are withheld in the public view to protect school privacy. See the Total row or Department-wise Star Rating Report for group totals.'
+    :hidden.length||records.some(x=>x.enrolledWithheld)?' Figures for small groups are withheld to protect individual schools. Totals use the full selection when available.':'';
   return tools(absentFilterPicker(),btn(pages[department?22:23],department?'go(22)':'go(23)',department?'award':'landmark'),
     btn('Mandal-wise Submission Report','go(21)','building'),btn('Reset filters','resetPending()','rotate-ccw'))+
     info(displayCell(total,'enrolled')+' enrolled across '+num(chosen.length)+(department?' department':' Mandal')+(chosen.length===1?'':'s')+'. Star counts are averages per valid exam. Star percentages use attendance only. Sorted by Shining %, then Raising %.'+(department?departmentNote:'')+note)+
@@ -1288,9 +1296,13 @@ function districtDashboard(){
   if(publicDate)F.date=[publicDate];
   let controls=selectScope('date',dates,publicDate,'All exam dates')+selectScope('round',rounds,publicRound,'All rounds')+selectScope('subject',subjects,publicSubject,'All subjects');
   const mandalChoices=A.unique(districtSnapshot.directory.filter(x=>!pendingFilters.division||x.division===pendingFilters.division),'mandal');
+  const mgmtChoices=A.unique(districtSnapshot.directory.filter(x=>
+    (!pendingFilters.division||x.division===pendingFilters.division)&&
+    (!pendingFilters.mandal||x.mandal===pendingFilters.mandal)),'management');
   for(const k of ['division','mandal','management','school']){
     if(pendingFilters[k])F[k]=[pendingFilters[k]];
-    controls+=k==='school'?schoolMenu():selectScope(k,k==='mandal'?mandalChoices:A.unique(districtSnapshot.directory,k),pendingFilters[k],k==='division'?'All Divisions':k==='mandal'?'All Mandals':'All managements');
+    const list=k==='mandal'?mandalChoices:k==='management'?mgmtChoices:A.unique(districtSnapshot.directory,k);
+    controls+=k==='school'?schoolMenu():selectScope(k,list,pendingFilters[k],k==='division'?'All Divisions':k==='mandal'?'All Mandals':'All managements');
   }
   by('filters').innerHTML=controls+btn('Reset','resetPending()','rotate-ccw');
   const menu=[0,24,1,2,20,21,3,22,23,4,5,13,18,19,17];
