@@ -13,6 +13,12 @@ Set GitHub Pages source to GitHub Actions. Pushes to main rebuild the site. The 
 
 [Day-wise Report](https://apssatp.github.io/MM-ATP-Result-Analysis/#day-wise) lists exams chronologically, with attendance and all three star trends. The total counts submissions, absences and attendance across exams, so a school or student may contribute more than once. Percentages use the combined denominators. Individual school academics require private mode.
 
+## Manual sync
+
+On GitHub Pages, Sync checks the latest published summaries without losing filters. To fetch from Google Sheets immediately, a maintainer with repository write access can follow the link in the status panel, select Run workflow on main and confirm. The open dashboard checks for new publications every 15 seconds for five minutes after the link is opened. No GitHub credential is embedded in the page.
+
+The authorised Apps Script view bypasses its user cache on Sync. The loopback preview uses a same-origin POST to refresh the local snapshot only. An imported workbook is offline.
+
 ## Automatic updates from Google Sheets
 
 The Refresh Mission March workflow checks the Google Sheet every five minutes on GitHub-hosted runners. Scheduled runs can be delayed and GitHub disables schedules after 60 days of public repository inactivity. Use Actions to review runs, re-enable the workflow or run it manually. Unchanged scheduled runs skip deployment. Only public-site/index.html and public-site/district.json are deployed.

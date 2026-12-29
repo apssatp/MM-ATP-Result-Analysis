@@ -1002,4 +1002,11 @@ header #actions .primary:hover {background:#d7e9ff}
 .daily-table td:is(:nth-child(14),:nth-child(15)){color:#bf3047!important}
 .daily-table :is(th,td):nth-child(2){position:sticky;left:0;background:#edf3fa;z-index:1}
 .daily-table th:nth-child(2){z-index:2}
+#syncPanel:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:9px 2.3%;background:#e8f2ff;color:#133958;font-size:13px}
+#syncPanel button{margin-left:auto;background:transparent;border:0;font-size:20px;min-height:32px;padding:0 8px}
+#syncPanel a{color:#124f94;font-weight:700}
+header #actions #syncNow{background:#eaf5ff;color:#0e416f;font-weight:700}
+#syncNow:disabled svg{animation:sync-spin 1s linear infinite}
+@keyframes sync-spin{to{transform:rotate(360deg)}}
+@media print{#syncPanel{display:none!important}}
 </style>

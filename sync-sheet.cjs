@@ -89,13 +89,14 @@ async function main(){
  guard(previous.exams.every(old=>next.exams.some(e=>e.date===old.date&&e.subject===old.subject)),'Review removed exam dates');
  guard(next.exams.length>0&&next.totals[0].expected===next.exams.length*roster.size,'Invalid exam coverage');
  guard(!read(output).includes(id),'Unexpected source reference');
- const changed=!previous.updatedAt||JSON.stringify({...previous,date,updatedAt:undefined})!==JSON.stringify(next);
+ const changed=!previous.updatedAt||JSON.stringify({...previous,date,checkedAt:undefined,updatedAt:undefined})!==JSON.stringify(next);
  const info={rows:master.length,schools:roster.size,exams:next.exams.length,submitted:next.totals[0].sent,pending:next.totals[0].pending};
  if(cloud){
    const deploy=changed||process.env.GITHUB_EVENT_NAME!=='schedule';
    if(deploy){
      step='building public site';
-     next.updatedAt=changed?new Date().toISOString():previous.updatedAt;
+     next.checkedAt=new Date().toISOString();
+     next.updatedAt=changed?next.checkedAt:previous.updatedAt;
      if(!changed)next.date=previous.date;
      fs.mkdirSync('public-site',{recursive:true});
      guard(fs.readdirSync('public-site').every(name=>files.includes(name)),'Unexpected site files');

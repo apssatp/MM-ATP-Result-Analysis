@@ -39,19 +39,31 @@ function html() {
         read('Analytics.gs') +
         '\n' +
         read('Reports.gs') +
-        `\nconst google={script:{run:{withFailureHandler(f){this.fail=f;return this},withSuccessHandler(f){this.done=f;return this},loadDashboard(){fetch('/assessments').then(r=>{if(!r.ok)throw Error('Snapshot unavailable');return r.text()}).then(this.done).catch(this.fail)}}}};</script>`,
+        `\nconst google={script:{run:{withFailureHandler(f){this.fail=f;return this},withSuccessHandler(f){this.done=f;return this},loadDashboard(force){(force?fetch('/sync',{method:'POST',headers:{'X-Dashboard-Sync':'1'}}).then(r=>{if(!r.ok)throw Error('Sheet refresh unavailable')}):Promise.resolve()).then(()=>fetch('/assessments')).then(r=>{if(!r.ok)throw Error('Snapshot unavailable');return r.text()}).then(this.done).catch(this.fail)}}}};</script>`,
     )
     .replace(
       '<div id="stamp">',
       '<small>Local preview · private snapshot</small><div id="stamp">',
     );
 }
+let syncing=false;
 http
   .createServer((req, res) => {
     const url = req.url;
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    if(url==='/sync'&&req.method==='POST'&&req.headers.host==='127.0.0.1:8727'&&
+       req.headers.origin==='http://127.0.0.1:8727'&&req.headers['sec-fetch-site']==='same-origin'&&
+       req.headers['x-dashboard-sync']==='1'){
+      if(syncing){res.writeHead(409);return res.end();}
+      syncing=true;
+      require('node:child_process').execFile(process.execPath,['sync-sheet.cjs','--local'],
+        {windowsHide:true,timeout:120000},err=>{
+          syncing=false;res.writeHead(err?503:204);res.end();
+        });
+      return;
+    }
     if (
       req.headers.host !== '127.0.0.1:8727' ||
       req.method !== 'GET' ||

@@ -99,6 +99,7 @@ function load(force = false, background=false) {
   if(!background)by('notice').textContent = 'Refreshing assessment records…';
   function fail(e) {
     busy = false;
+    if(force===true){by('syncNow').disabled=false;syncMessage('Sync failed. Keeping the previous data.');}
     by('notice').textContent =
       'Refresh failed. Check spreadsheet access and deployment settings. ' + e.message;
   }
@@ -130,6 +131,7 @@ function load(force = false, background=false) {
           cleanFilters();
           render();
         }
+        if(force===true){by('syncNow').disabled=false;syncMessage('Google Sheet checked at '+now()+'.');}
       } catch (e) {
         fail(e);
       }
@@ -1419,7 +1421,26 @@ function render(open) {
   icons();
   jobs.forEach(draw);
 }
+function syncMessage(text){
+  by('syncStatus').textContent=text;
+  by('syncPanel').hidden=false;
+  by('syncAdmin').hidden=!D?.publicOnly||location.protocol==='file:';
+}
+async function syncNow(){
+  if(busy||!D)return;
+  if(D.publicOnly){
+    if(location.protocol==='file:')return syncMessage('Open the live website to sync this dashboard.');
+    syncMessage('Checking the latest published data...');
+    await checkPublication(true);
+    return;
+  }
+  if(typeof readWorkbook==='function')return syncMessage('This workbook is an offline copy.');
+  syncMessage('Reading Google Sheets...');
+  by('syncNow').disabled=true;
+  load(true);
+}
 by('actions').innerHTML =
+  '<button type="button" id="syncNow" onclick="syncNow()" title="Sync latest data">'+icon('refresh-cw')+'Sync</button>'+
   btn('Full screen', 'full()', 'maximize', 'compact') +
   ['Excel', 'PDF', 'Print']
     .map((v, i) =>
