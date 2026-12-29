@@ -3,9 +3,9 @@ SSC Academic Performance & Monitoring Dashboard
 School Education Department · Ananthapuramu District, Andhra Pradesh
 
 ## GitHub Pages
-The [public dashboard](https://apssatp.github.io/MM-ATP-Result-Analysis/) opens directly on the latest district overview. The public directory includes school names, Divisions, Mandals and management. Date, subject and round identify each exam. Missing schools and recorded non-submissions are published separately. Use the private dashboard for school-level academic figures. To refresh published totals, review the authorised data, run `node district.cjs YYYY-MM-DD` with the capture date, review district.json, then rebuild Pages. Keep the snapshot, school codes, enrolment and school results private.
+The [public dashboard](https://apssatp.github.io/MM-ATP-Result-Analysis/) opens directly on the latest district overview. The public directory includes school names, Divisions, Mandals and management. Date, subject and round identify each exam. Missing schools and recorded non-submissions are published separately. Use the private dashboard for school-level academic figures. Keep school codes and individual school results private.
 
-After dashboard source changes run `npm ci --ignore-scripts` and `node build-pages.cjs`, then commit the generated lowercase index.html. Publish the main branch root on GitHub Pages.
+Set GitHub Pages source to GitHub Actions. Pushes to main rebuild the site. The live files are published directly and can be newer than the snapshots in Git.
 
 [Mandal submissions](https://apssatp.github.io/MM-ATP-Result-Analysis/#mandal-submissions) counts a school as pending if it missed any selected exam. Tap the pending count for dated records. [Mandal star ratings](https://apssatp.github.io/MM-ATP-Result-Analysis/#mandal-stars) ranks Mandals by Shining share then Raising share among attendees. Public academic results are available down to Mandal level, with single-school results withheld. The Pending by Exam tab in the source uses a live array formula. Excel exports include a separate filtered list.
 
@@ -15,11 +15,11 @@ After dashboard source changes run `npm ci --ignore-scripts` and `node build-pag
 
 ## Automatic updates from Google Sheets
 
-Windows Task Scheduler runs **Mission March Dashboard Sync** every five minutes while the configured user is signed in and the PC is awake. The dashboard tab can be closed. GitHub Pages deployment and the open tab's five-minute refresh may add delay.
+The Refresh Mission March workflow checks the Google Sheet every five minutes on GitHub-hosted runners. Scheduled runs can be delayed and GitHub disables schedules after 60 days of public repository inactivity. Use Actions to review runs, re-enable the workflow or run it manually. Unchanged scheduled runs skip deployment. Only public-site/index.html and public-site/district.json are deployed.
 
-The source ID is stored only in the ignored file `.local/sheet-id`. This importer assumes the supplied workbook is already readable via its link. Keep the workbook and link private. If sharing is restricted, the importer stops and retains the last published data. The script never changes sharing or writes to Google Sheets.
+Configure the MISSION_MARCH_SHEET_ID Actions secret. The workbook must already allow download via its link. The importer never changes sharing or writes to Sheets. A failed validation leaves the published site in place. Check access, the school directory, subject formulas and removed exams if a run fails.
 
-Run `node sync-sheet.cjs` for a read-only comparison. The scheduled command `node sync-sheet.cjs --publish` updates the local snapshot and commits only district.json and index.html when public results change. It checks for the correct repository, a clean main branch, known subject headings and an unchanged school directory. Review unexpected roster changes, removed exam dates and incomplete subject formulas before republishing. Check `.local/sync-status.json` for the latest result. Pause or resume the named task through Task Scheduler. To set it up on a replacement PC, configure Git access, install dependencies, prepare the local snapshot, save the sheet ID locally and run install-sync.ps1 once.
+Optional Windows preview sync uses the ignored .local/sheet-id and node sync-sheet.cjs --local. Run install-sync.ps1 once to configure the Mission March Dashboard Sync task. Check .local/sync-status.json for local results.
 
 ## Local preview
 For a fresh clone, install Node.js and run `npm.cmd ci --ignore-scripts`. Export the authorised source as an Excel workbook to a private folder outside Git. Use `node snapshot.cjs "path-to-workbook.xlsx"` to prepare .local/snapshot.json. The running server reads the file on each request.

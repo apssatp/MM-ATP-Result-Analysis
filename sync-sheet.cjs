@@ -1,4 +1,4 @@
-// Windows Task Scheduler runs this in the signed-in user's session.
+// Cloud builds publish only public-site. Local snapshots stay in .local.
 const fs=require('node:fs'),{execFileSync}=require('node:child_process'),XLSX=require('xlsx-js-style');
 process.chdir(__dirname);
 const read=f=>fs.readFileSync(f,'utf8');
@@ -7,12 +7,15 @@ const files=['district.json','index.html'];
 const source='.local/snapshot.json',candidate='.local/sync-input.json',output='.local/sync-data.json',html='.local/sync-page.html';
 const date=new Date(Date.now()+19800000).toISOString().slice(0,10);
 const repo='https://github.com/apssatp/MM-ATP-Result-Analysis.git';
-const apply=process.argv.includes('--publish');
+const cloud=process.argv.includes('--cloud');
+const local=process.argv.includes('--local');
+const apply=!cloud&&!local&&process.argv.includes('--publish');
+fs.mkdirSync('.local',{recursive:true});
 const status='.local/sync-status.json',pending='.local/sync-commit';
 let step='initializing';
 function log(result,details={}){
  const report={checked:new Date().toISOString(),result,...details};
- if(apply)fs.writeFileSync(status,JSON.stringify(report,null,2));
+ if(apply||local)fs.writeFileSync(status,JSON.stringify(report,null,2));
  console.log(JSON.stringify(report));
 }
 function guard(ok,message){if(!ok){step=message;throw Error(message)}}
@@ -56,7 +59,9 @@ async function main(){
    pushPending();
  }
  step='reading private sheet configuration';
- const id=read('.local/sheet-id').trim();
+ const id=(cloud ? process.env.MISSION_MARCH_SHEET_ID||'' : read('.local/sheet-id')).trim();
+ delete process.env.MISSION_MARCH_SHEET_ID;
+ delete opts.env.MISSION_MARCH_SHEET_ID;
  guard(/^[a-zA-Z0-9_-]+$/.test(id),'Invalid spreadsheet configuration');
  step='downloading Google Sheets export';
  const res=await fetch('https://docs.google.com/spreadsheets/d/'+id+'/export?format=xlsx',{cache:'no-store',signal:AbortSignal.timeout(45000)});
@@ -65,7 +70,15 @@ async function main(){
  const input=parse(Buffer.from(await res.arrayBuffer()));
  const master=input[0].slice(3).filter(r=>r[4]);
  const roster=new Set(input[1].slice(1).map(r=>r[5]).filter(Boolean));
- const previous=json('district.json');
+ let previous=json('district.json');
+ if(cloud&&process.env.GITHUB_ACTIONS==='true'){
+   step='checking published dashboard';
+   const live=await fetch('https://apssatp.github.io/MM-ATP-Result-Analysis/district.json?run='+process.env.GITHUB_RUN_ID,{signal:AbortSignal.timeout(20000)});
+   guard(live.ok,'Could not verify current release');
+   const published=await live.json();
+   guard(Array.isArray(published.exams)&&published.directory.length===previous.directory.length,'Unexpected live roster');
+   previous=published;
+ }
  guard(roster.size===previous.directory.length&&master.length>0,'Review roster size or empty workbook');
  guard(master.every(r=>roster.has(r[4])&&(!r[28]||previous.subjectOrder.includes(r[30]))),'Review school codes or incomplete subject formulas');
  step='building privacy-filtered district totals';
@@ -78,6 +91,26 @@ async function main(){
  guard(!read(output).includes(id),'Unexpected source reference');
  const changed=!previous.updatedAt||JSON.stringify({...previous,date,updatedAt:undefined})!==JSON.stringify(next);
  const info={rows:master.length,schools:roster.size,exams:next.exams.length,submitted:next.totals[0].sent,pending:next.totals[0].pending};
+ if(cloud){
+   const deploy=changed||process.env.GITHUB_EVENT_NAME!=='schedule';
+   if(deploy){
+     step='building public site';
+     next.updatedAt=changed?new Date().toISOString():previous.updatedAt;
+     if(!changed)next.date=previous.date;
+     fs.mkdirSync('public-site',{recursive:true});
+     guard(fs.readdirSync('public-site').every(name=>files.includes(name)),'Unexpected site files');
+     fs.writeFileSync('public-site/district.json',JSON.stringify(next,null,2)+'\n');
+     execFileSync(process.execPath,['build-pages.cjs','public-site/district.json','public-site/index.html'],opts);
+     const built=read('public-site/index.html');
+     guard(!built.includes(id)&&built.includes('districtSnapshot')&&!Array.from(roster).some(code=>built.includes(code)),'Unexpected private data in build');
+   }
+   if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,'deploy='+deploy+'\n');
+   return log(deploy?'ready for Pages':'unchanged',info);
+ }
+ if(local){
+   if(!fs.existsSync(source)||read(source)!==read(candidate))replace(source,read(candidate));
+   return log('private preview updated',info);
+ }
  if(!apply)return log(changed?'changes ready':'unchanged',info);
  if(read(source)!==read(candidate))replace(source,read(candidate));
  if(!changed)return log('unchanged',info);

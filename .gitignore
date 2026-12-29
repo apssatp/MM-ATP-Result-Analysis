@@ -11,3 +11,4 @@ node_modules/
 .clasp.json
 
 *.sync-tmp
+public-site/
