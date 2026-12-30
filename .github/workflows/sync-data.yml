@@ -16,7 +16,7 @@ jobs:
 
       - name: Fetch sanitized public summary
         env:
-          APPS_SCRIPT_URL: https://script.google.com/macros/s/AKfycbwqHp0jGzZP8mvs8Ua8FBOXJY2JxBEcHZqa9Pc-pc6OKbbL6iM2tfTAqK3DzffhieI8/exec
+          APPS_SCRIPT_URL: https://script.google.com/macros/s/AKfycbyhc_nRE54rw3eVxmWI6cVvaOEIz6l3MeXPZch-EiERP_giVlxJZElTzyk8t4AClGzP/exec
         run: |
           node -e '
             const fs = require("fs");
@@ -48,6 +48,10 @@ jobs:
               assert.ok(Array.isArray(data.totals) && data.totals.length > 0, "Empty totals");
               const nextRaw = JSON.stringify(data);
               assert.ok(!/\b\d{11}\b/.test(JSON.stringify(data.directory)), "Possible UDISE code in directory");
+              if (data.schoolReports) {
+                assert.ok(data.schoolReports.schoolList.every((s) => /^school-\d+$/.test(s[0])), "Non-anonymized code in schoolList");
+                assert.ok(data.schoolReports.roster.every((s) => /^school-\d+$/.test(s.code)), "Non-anonymized code in roster");
+              }
               const stripTs = (obj) => { const c = { ...obj }; delete c.updatedAt; return JSON.stringify(c); };
               if (fs.existsSync("district.json")) {
                 const prev = JSON.parse(fs.readFileSync("district.json", "utf8"));

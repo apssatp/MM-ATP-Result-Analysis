@@ -2069,7 +2069,7 @@ let tables = [],
   activeTable = -1;
 function table(title, rows, keys, total = null, detail = false) {
   const id = tables.length,
-    cols = (Array.isArray(keys) ? keys : fields(keys)).filter(k=>!['rank','reported','appeared','absent'].includes(k));
+    cols = (Array.isArray(keys) ? keys : fields(keys)).filter(k=>!(D.publicSchools&&['code','row'].includes(k))&&!['rank','reported','appeared','absent'].includes(k));
   const t = { id, title, rows, cols, total, detail, page: 0, search: '', sort: '', dir: 1 };
   tables.push(t);
   if (!detail && activeTable < 0) activeTable = id;
@@ -2759,7 +2759,7 @@ function drawStarChart({id,items}){
           return (v.value>=(compact?18:14)?num(x[counts[j]])+'  ·  ':'')+percent(v.value);
         }},
       labelLayout:{hideOverlap:true}
-    })),{name:'Unavailable',type:'scatter',symbolSize:0.1,silent:true,
+    })),{name:'Unavailable',type:'scatter',symbolSize:0.1,silent:true,itemStyle:{opacity:0},emphasis:{disabled:true},
       data:items.map((x,i)=>[x.stats?.appeared?null:50,i]),
       label:{show:true,position:'inside',color:'#53687e',formatter:v=>items[v.dataIndex].stats?.withheld?withheldText:'No data'}}]
   });
@@ -3128,7 +3128,7 @@ const bands = {
 let D,
   A,
   F = {},
-  moduleId = location.hash==='#day-wise'?24:0,
+  moduleId = ({'#day-wise':24,'#school-wise':9,'#directory':18,'#mandal-stars':22,'#department-stars':23,'#submissions':20,'#mandal-submissions':21,'#stars':3,'#not-submitted':13,'#progress':4})[location.hash]??0,
   rounds = [],
   base,
   current,
@@ -3228,7 +3228,7 @@ function load(force = false, background=false) {
       try {
         const first = !D;
         const parsed = typeof json==='string'?JSON.parse(json):json;
-        const next = parsed.packed ? unpackOwner_(parsed) : parsed;
+        const next = parsed.schoolReports ? {...unpackOwner_(parsed.schoolReports),publicSchools:true,updatedAt:parsed.updatedAt} : parsed.packed ? unpackOwner_(parsed) : parsed;
         if(next.publicOnly){
           busy=false;
           if(D&&!D.publicOnly){location.reload();return;}
@@ -3244,7 +3244,7 @@ function load(force = false, background=false) {
         if(background && D && (next.time===D.time || by('detail').open || document.querySelector('details[open]'))){busy=false;return;}
         D = next;
         A = analytics_(D);
-        for(const r of [...D.rows,...D.issues,...D.undated,...D.roster])r.schoolKey=r.school+' · '+r.code;
+        for(const r of [...D.rows,...D.issues,...D.undated,...D.roster])r.schoolKey=D.publicSchools?[r.school,r.mandal,r.management].join(' · '):r.school+' · '+r.code;
         if(F.school?.length)F.school=F.school.map(name=>{
           const matches=A.unique(D.rows.filter(r=>(r.school===name||[r.school,r.mandal,r.management].join(' · ')===name)&&(!F.mandal.length||F.mandal.includes(r.mandal))&&(!F.management.length||F.management.includes(r.management))),'schoolKey');
           return matches.length===1?matches[0]:name;
@@ -3268,7 +3268,7 @@ function load(force = false, background=false) {
         fail(e);
       }
   };
-  const cacheKey = 'mm27_public_v1';
+  const cacheKey = 'mm27_public_v2';
   if (!force && !background && !D) {
     try {
       const saved = localStorage.getItem(cacheKey);
@@ -3374,8 +3374,9 @@ function filters(open) {
     btn('Reset', 'reset()', 'rotate-ccw') +
     btn('Clear all', 'reset(true)')+
     (quick?btn(quick+' ×',"quick='';render()"):'');
+  if(D.publicSchools)by('fcode')?.remove();
   for(const key of filterKeys)by('f'+key)?.classList.toggle('selected',!!F[key].length);
-  if(by('fschool'))by('fschool').querySelector('input').placeholder='School name or UDISE';
+  if(by('fschool'))by('fschool').querySelector('input').placeholder=D.publicSchools?'School name or Mandal':'School name or UDISE';
   document.querySelectorAll('#filters details').forEach(
     (d) =>
       (d.ontoggle = () => {
@@ -3473,7 +3474,7 @@ function groups(keys, source = rows, previous = prior, rankBy = 'shine') {
     for (const k of dims) item[k] = x[k];
     if (dims.includes('code')) for (const k of fields('district ' + identity)) item[k] = x[k];
     if (dims.includes('mandal')) item.division = x.division;
-    if (dims.includes('code') && !dims.includes('subject')) item._name = x.school + ' · ' + x.code;
+    if (dims.includes('code') && !dims.includes('subject')) item._name = D.publicSchools ? x.school : x.school + ' · ' + x.code;
     Object.assign(item, A.alertFor(item));
     out.push(item);
   }
@@ -3942,7 +3943,7 @@ function tree(a, depth) {
         v = A.stats(group),
         id = treeNodes.length;
       treeNodes.push({ group, depth });
-      const name = dim === 'code' ? x.school + ' · ' + x.code : x[dim] || 'Unspecified';
+      const name = dim === 'code' ? D.publicSchools ? x.school : x.school + ' · ' + x.code : x[dim] || 'Unspecified';
       const text =
         esc(name) +
         ' <em>' +
@@ -3979,12 +3980,12 @@ function profile() {
   const s = groups('code'),
     single = s.length === 1;
   return (
-    tools(btn('All rounds','showAllRounds()','history'),btn('Find school by name or UDISE', 'more=true;filters("school")', 'search')) +
+    tools(btn('All rounds','showAllRounds()','history'),btn(D.publicSchools?'Find school by name':'Find school by name or UDISE', 'more=true;filters("school")', 'search')) +
     (single
       ? info(
           [
             s[0].school,
-            s[0].code,
+            ...(D.publicSchools?[]:[s[0].code]),
             s[0].district,
             s[0].division,
             s[0].mandal,
@@ -3999,15 +4000,15 @@ function profile() {
           'School report card · ' +
             s[0].school +
             ' · ' +
-            s[0].code +
-            ' · ' +
+            (D.publicSchools?'':s[0].code+' · ') +
             s[0].mandal +
             ' · ' +
             s[0].management,
           detailRows(rows),
-          'subject round date status total appeared absent attendance high shine mid raise low bloom pass',
+          'subject round date status enrolled avgPresent avgAbsent attendance high shine mid raise low bloom above pass',
           o,
         ) +
+        starChart() +
         benchmark() +
         strengths() +
         performance('subject', 'Subject progress') +
@@ -4501,7 +4502,7 @@ function content() {
         info(
           'Open a report and use the export controls above its table. The header exports the first table.',
         ) +
-        tools(...pages.map((p,i)=>!p||i===17?'':btn(p, 'go(' + i + ')', symbols[i]))) +
+        tools(...pages.map((p,i)=>!p||i===17||(D.publicSchools&&[15,19].includes(i))?'':btn(p, 'go(' + i + ')', symbols[i]))) +
         performance('district', 'District summary') +
         performance('round', 'Round summary') +
         performance('subject', 'Subject summary')
@@ -4519,7 +4520,7 @@ function render(open) {
   treeNodes = [];
   activeTable = -1;
   cache = new Map();
-  if(D.publicOnly)return districtDashboard(); by('nav').innerHTML = pages.map((_,i)=>i).filter(i=>pages[i]&&![20,21,22,23,24].includes(i)).flatMap(i=>i===0?[0,24]:i===2?[2,20,21]:i===3?[3,22,23]:[i])
+  if(D.publicOnly)return districtDashboard(); by('nav').innerHTML = pages.map((_,i)=>i).filter(i=>pages[i]&&!(D.publicSchools&&[15,19].includes(i))&&![20,21,22,23,24].includes(i)).flatMap(i=>i===0?[0,24]:i===2?[2,20,21]:i===3?[3,22,23]:[i])
     .map(
       (i) =>
         (({
